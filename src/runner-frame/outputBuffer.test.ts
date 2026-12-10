@@ -13,8 +13,25 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-test('groups quick pushes', () => {
+/** A buffer past its first 200 lines, which are sent at once. */
+const makeBusy = () => {
   const b = make()
+  for (let i = 0; i < 200; i++) b.push(line('x'))
+  out = []
+  return b
+}
+
+test('sends the first lines at once, so they survive a loop that never prints again', () => {
+  make().push(line('a'))
+  expect(out).toEqual([[line('a')]])
+})
+test('emits on reaching the limit', () => {
+  const b = make()
+  for (let i = 0; i < 5001; i++) b.push(line('x'))
+  expect(out.flat()).toHaveLength(5001)
+})
+test('groups quick pushes', () => {
+  const b = makeBusy()
   b.push(line('a'))
   b.push(line('b'))
   expect(out).toEqual([])
@@ -22,14 +39,14 @@ test('groups quick pushes', () => {
   expect(out).toEqual([[line('a'), line('b')]])
 })
 test('emits during a busy loop, without timers', () => {
-  const b = make()
+  const b = makeBusy()
   b.push(line('a'))
   now += 50
   b.push(line('b'))
   expect(out).toEqual([[line('a'), line('b')]])
 })
 test('emits by timer when nothing else is printed', () => {
-  make().push(line('a'))
+  makeBusy().push(line('a'))
   vi.advanceTimersByTime(50)
   expect(out).toEqual([[line('a')]])
 })

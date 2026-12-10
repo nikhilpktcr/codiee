@@ -2,6 +2,8 @@ import type { OutputLine } from '../runners/protocol'
 
 const MAX_LINES = 5000
 const INTERVAL_MS = 50
+// Sent at once, so they are not lost if the code then loops forever without printing.
+const IMMEDIATE_LINES = 200
 
 /** Groups output into batches and caps it, so a printing loop cannot freeze the app. */
 export function createOutputBuffer(
@@ -33,7 +35,7 @@ export function createOutputBuffer(
       pending.push({ stream: line.stream, text })
     }
     // A busy loop never lets a timer fire, so emit from here once enough time has passed.
-    if (now() - lastEmit >= INTERVAL_MS) flush()
+    if (count <= IMMEDIATE_LINES || count > MAX_LINES || now() - lastEmit >= INTERVAL_MS) flush()
     else timer ??= setTimeout(flush, INTERVAL_MS)
   }
 
