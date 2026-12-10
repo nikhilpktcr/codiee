@@ -82,3 +82,8 @@ test("cannot reach the app's storage", async ({ page }) => {
   )
   expect(r.text).toBe('blocked')
 })
+
+test('is served with the headers used on Vercel', async ({ request }) => {
+  const response = await request.get('/runner.html')
+  expect(response.headers()['content-security-policy']).toBe('sandbox allow-scripts')
+})
