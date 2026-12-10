@@ -1,0 +1,8 @@
+node_modules
+dist
+.env.local
+public/runner.js
+public/pyodide
+test-results
+playwright-report
+.superpowers
