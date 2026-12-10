@@ -39,7 +39,8 @@ export function Sidebar(p: {
   function startCreate(type: NodeType) {
     const selected = find(selectedId ?? p.openFileId)
     const parentId = selected?.type === 'folder' ? selected.id : (selected?.parentId ?? null)
-    if (parentId && !p.expanded.has(parentId)) p.onToggle(parentId)
+    for (let folder = find(parentId); folder; folder = find(folder.parentId))
+      if (!p.expanded.has(folder.id)) p.onToggle(folder.id)
     setNaming({ kind: 'create', type, parentId })
   }
 

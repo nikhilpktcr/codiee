@@ -87,3 +87,8 @@ test('is served with the headers used on Vercel', async ({ request }) => {
   const response = await request.get('/runner.html')
   expect(response.headers()['content-security-policy']).toBe('sandbox allow-scripts')
 })
+
+test('shortens one enormous line', async ({ page }) => {
+  const { text } = await run(page, 'js', "console.log(...new Array(3000).fill('x'.repeat(10000)))")
+  expect(text.length).toBeLessThan(11_000)
+})

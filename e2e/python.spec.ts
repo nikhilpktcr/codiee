@@ -101,3 +101,31 @@ test('reports a failed download and asks again next time', async ({ page }) => {
   await run(page, 'py', 'print(1)')
   expect(await requests(page)).toBe(2)
 })
+
+test.describe('memoized recursion', () => {
+  test.beforeEach(({ page }) => openRunner(page))
+  const memo = (body: string, call: string) =>
+    `from functools import cache\n@cache\ndef f(n):\n  ${body}\nprint(${call})`
+
+  test('reaches useful depths', async ({ page }) => {
+    expect((await run(page, 'py', memo('return 0 if n == 0 else 1 + f(n - 1)', 'f(900)'))).text).toBe('900')
+  })
+
+  test('never ending is an error', async ({ page }) => {
+    const { error } = await run(page, 'py', memo('return f(n + 1)', 'f(0)'))
+    expect(error?.message).toContain('RecursionError')
+    expect((await run(page, 'py', 'print(1)')).text).toBe('1')
+  })
+
+  test('a crash of Python itself is an error, and the next run works', async ({ page }) => {
+    const code = 'import sys\nsys.setrecursionlimit(10**6)\nclass A:\n  def __repr__(self): return repr(self)\nrepr(A())'
+    const { error } = await run(page, 'py', code)
+    expect(error?.message).toContain('Recursion too deep')
+    expect((await run(page, 'py', 'print(1)')).text).toBe('1')
+  })
+
+  test('cache still reports its use', async ({ page }) => {
+    const code = memo('return n', 'f(1), f(1), f.cache_info().hits')
+    expect((await run(page, 'py', code)).text).toBe('1 1 1')
+  })
+})

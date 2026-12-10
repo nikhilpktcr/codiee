@@ -40,8 +40,31 @@ def _no_input(*args):
     raise RuntimeError("input() is not supported. Put test values in the code.")
 builtins.input = _no_input
 del builtins, _no_input
+
+# The built-in cache uses the browser's small stack for each call, so memoized recursion would
+# crash at modest depths. Python's own version, the fallback in functools, does not.
+def _use_python_cache():
+    import functools, importlib.util, sys
+    real = sys.modules.get('_functools')
+    sys.modules['_functools'] = None
+    try:
+        spec = importlib.util.find_spec('functools')
+        fallback = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fallback)
+    finally:
+        sys.modules['_functools'] = real
+    functools._lru_cache_wrapper = fallback._lru_cache_wrapper
+    # It takes two steps for each call, so allow more than the usual 1,000.
+    sys.setrecursionlimit(3000)
+_use_python_cache()
+del _use_python_cache
 `)
   return py
+}
+
+// Deep recursion makes long tracebacks, and the error itself is on the last line.
+function trimMiddle(lines: string[]): string[] {
+  return lines.length <= 40 ? lines : [...lines.slice(0, 12), '  ...', ...lines.slice(-12)]
 }
 
 function describe(e: unknown): RunError {
@@ -51,7 +74,7 @@ function describe(e: unknown): RunError {
   if (first < 0) return { message: shorten(lines.join('\n')) }
   const last = lines.filter(isUser).pop()!
   return {
-    message: shorten(['Traceback (most recent call last):', ...lines.slice(first)].join('\n')),
+    message: shorten(['Traceback (most recent call last):', ...trimMiddle(lines.slice(first))].join('\n')),
     line: Number(/line (\d+)/.exec(last)![1]),
   }
 }
@@ -74,6 +97,18 @@ function lineWriter(onLine: (text: string) => void) {
   }
 }
 
+// Running out of stack kills Python without settling the run, and leaves only this.
+let running = false
+self.addEventListener('unhandledrejection', (e) => {
+  if (!running || !(e.reason instanceof Error)) return
+  running = false
+  e.preventDefault()
+  const message = /call stack/i.test(e.reason.message)
+    ? 'Recursion too deep. Python ran out of stack space.'
+    : `Python crashed. ${e.reason.message}`
+  send({ type: 'done', durationMs: 0, error: { message }, fatal: true })
+})
+
 let ready: Promise<Pyodide>
 
 async function run(code: string) {
@@ -88,6 +123,7 @@ async function run(code: string) {
   const globals = py.globals.get('dict')()
   globals.set('__name__', '__main__')
   let error: RunError | undefined
+  running = true
   send({ type: 'started' })
   const start = performance.now()
   try {
@@ -95,6 +131,8 @@ async function run(code: string) {
   } catch (e) {
     error = describe(e)
   }
+  if (!running) return // It crashed, and that has been reported.
+  running = false
   const durationMs = performance.now() - start
   try {
     py.runPython('import sys; sys.stdout.flush(); sys.stderr.flush()')

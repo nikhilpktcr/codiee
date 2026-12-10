@@ -4,4 +4,4 @@ import type { OutputLine, RunError } from '../runners/protocol'
 export type FromWorker =
   | { type: 'started' }
   | { type: 'output'; lines: OutputLine[] }
-  | { type: 'done'; durationMs: number; error?: RunError }
+  | { type: 'done'; durationMs: number; error?: RunError; fatal?: boolean }

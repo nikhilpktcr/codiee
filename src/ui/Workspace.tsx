@@ -6,6 +6,7 @@ import { useRunner } from '../runners/RunnerFrame'
 import type { Storage } from '../storage/storage'
 import { languageOf } from '../tree/tree'
 import type { CursorState, TreeNode } from '../types'
+import { ConfirmDialog } from './ConfirmDialog'
 import EditorPane from './EditorPane'
 import { OutputPane, type RunStatus } from './OutputPane'
 import { shouldApplyRemote } from './shouldApplyRemote'
@@ -40,7 +41,13 @@ export function Workspace(p: { storage: Storage; onDenied(): void; onSignOut(): 
 
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
   const [autosaver] = useState(() =>
-    createAutosaver({ save: storage.saveCode, onStatus: setSaveStatus }),
+    createAutosaver({
+      save: storage.saveCode,
+      onStatus: (status, error) => {
+        setSaveStatus(status)
+        if (error) setProblem(`Could not save your code. ${errorCode(error)}`)
+      },
+    }),
   )
 
   const openNode = nodes?.find((n) => n.id === openFileId && n.type === 'file')
@@ -134,10 +141,15 @@ export function Workspace(p: { storage: Storage; onDenied(): void; onSignOut(): 
       if (stateTimer.current) saveState.current()
     }
     const onVisibility = () => document.visibilityState === 'hidden' && flush()
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (autosaver.hasFailed()) e.preventDefault()
+    }
     document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('beforeunload', onBeforeUnload)
     window.addEventListener('pagehide', flush)
     return () => {
       document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('beforeunload', onBeforeUnload)
       window.removeEventListener('pagehide', flush)
       flush()
     }
@@ -216,6 +228,28 @@ export function Workspace(p: { storage: Storage; onDenied(): void; onSignOut(): 
     write(storage.remove(ids))
   }
 
+  const [signOut, setSignOut] = useState<'no' | 'saving' | 'confirm'>('no')
+  async function startSignOut() {
+    setSignOut('saving')
+    autosaver.flush()
+    if (stateTimer.current) saveState.current()
+    const saved = await Promise.race([
+      storage.allSaved().then(
+        () => true,
+        () => false,
+      ),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 3000)),
+    ])
+    // Edits that have not reached the server stay behind, or are lost if their save failed.
+    if (saved && !autosaver.hasFailed()) void p.onSignOut()
+    else setSignOut('confirm')
+  }
+
+  const clearOutput = useCallback(() => {
+    setLines([])
+    setOutcome(null)
+  }, [])
+
   function body() {
     if (!nodes || resume === 'loading') return <p className="hint">Loading...</p>
     if (!openNode || !language) return <p className="hint">Choose or create a file.</p>
@@ -250,10 +284,8 @@ export function Workspace(p: { storage: Storage; onDenied(): void; onSignOut(): 
         <header className="brand">
           <h1>codiee</h1>
           <button
-            onClick={() => {
-              autosaver.flush()
-              void p.onSignOut()
-            }}
+            disabled={signOut === 'saving'}
+            onClick={startSignOut}
           >
             Sign out
           </button>
@@ -301,11 +333,17 @@ export function Workspace(p: { storage: Storage; onDenied(): void; onSignOut(): 
         lines={lines}
         status={runStatus}
         outcome={outcome}
-        onClear={() => {
-          setLines([])
-          setOutcome(null)
-        }}
+        onClear={clearOutput}
       />
+      {signOut === 'confirm' && (
+        <ConfirmDialog
+          title="Sign out without saving?"
+          message="Some changes have not been saved online. Signing out now may lose them."
+          confirmLabel="Sign out anyway"
+          onClose={() => setSignOut('no')}
+          onConfirm={() => void p.onSignOut()}
+        />
+      )}
       {frame}
     </div>
   )

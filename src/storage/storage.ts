@@ -6,6 +6,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  waitForPendingWrites,
   writeBatch,
   type Firestore,
   type FirestoreError,
@@ -114,6 +115,9 @@ export function createStorage(db: Firestore, uid: string) {
         cursors: data?.cursors ?? {},
       }
     },
+
+    /** Resolves when every write has reached the server. Never, while offline. */
+    allSaved: () => waitForPendingWrites(db),
 
     saveWorkspace: (state: WorkspaceState) => setDoc(workspace, state),
   }

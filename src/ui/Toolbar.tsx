@@ -16,7 +16,7 @@ export function Toolbar(p: {
     <header className="toolbar">
       <span className="file-name">{p.fileName}</span>
       <span className="save-status" role="status">
-        {p.online ? LABELS[p.saveStatus] : 'Offline'}
+        {p.online || p.saveStatus === 'error' ? LABELS[p.saveStatus] : 'Offline'}
       </span>
       <button className="primary" title="Ctrl+Enter" disabled={!p.canRun} onClick={p.onRun}>
         Run

@@ -68,3 +68,12 @@ test('newlines inside one push count as lines', () => {
   b.flush()
   expect(out.flat()).toHaveLength(5001)
 })
+
+test('stops at a million characters', () => {
+  const b = make()
+  for (let i = 0; i < 200; i++) b.push(line('x'.repeat(10_000)))
+  b.flush()
+  const all = out.flat()
+  expect(all.length).toBeLessThanOrEqual(101)
+  expect(all.at(-1)).toEqual({ stream: 'stderr', text: 'Output limit reached (1 million characters).' })
+})

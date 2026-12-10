@@ -18,7 +18,8 @@ function relay(worker: Worker, runId: string, onDone?: () => void, onCrash?: () 
     if (data.type === 'started') send({ type: 'status', runId, status: 'started' })
     else if (data.type === 'output') send({ type: 'output', runId, lines: data.lines })
     else if (data.type === 'done') {
-      onDone?.()
+      if (data.fatal) onCrash?.()
+      else onDone?.()
       send({ type: 'done', runId, durationMs: data.durationMs, error: data.error })
     }
   }

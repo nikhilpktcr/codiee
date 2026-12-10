@@ -47,6 +47,7 @@ function setup(saved: WorkspaceState | Error = empty) {
       saved instanceof Error ? Promise.reject(saved) : Promise.resolve(saved),
     ),
     saveWorkspace: vi.fn().mockResolvedValue(undefined),
+    allSaved: vi.fn().mockResolvedValue(undefined),
   }
   const onSignOut = vi.fn().mockResolvedValue(undefined)
   render(
@@ -227,6 +228,73 @@ test('signing out saves first', async () => {
   await click('Sign out')
   expect(storage.saveCode).toHaveBeenCalledWith('a', 'A2')
   expect(onSignOut).toHaveBeenCalled()
+})
+
+test('signing out waits for saves to reach the server', async () => {
+  const { storage, onSignOut } = setup()
+  await tick(0)
+  let finish!: () => void
+  storage.allSaved.mockReturnValue(new Promise<void>((r) => (finish = r)))
+  await click('Sign out')
+  expect(onSignOut).not.toHaveBeenCalled()
+  await act(async () => finish())
+  expect(onSignOut).toHaveBeenCalled()
+})
+
+test('signing out while offline asks first', async () => {
+  const { storage, onSignOut } = setup()
+  await tick(0)
+  storage.allSaved.mockReturnValue(new Promise(() => {}))
+  await click('Sign out')
+  await tick(3000)
+  expect(onSignOut).not.toHaveBeenCalled()
+  await click('Sign out anyway')
+  expect(onSignOut).toHaveBeenCalled()
+})
+
+test('signing out after a failed save asks first', async () => {
+  const { deliver, storage, onSignOut } = setup()
+  await tick(0)
+  await click('a.py')
+  await deliver('a', loaded('A'))
+  storage.saveCode.mockRejectedValue(new Error('x'))
+  type('A2')
+  await click('Sign out')
+  expect(onSignOut).not.toHaveBeenCalled()
+  expect(screen.getByRole('dialog')).toBeTruthy()
+})
+
+test('warns before closing the page only when a save has failed', async () => {
+  const { deliver, storage } = setup()
+  const close = () => {
+    const e = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(e)
+    return e.defaultPrevented
+  }
+  await tick(0)
+  await click('a.py')
+  await deliver('a', loaded('A'))
+  type('A2')
+  await tick(1000)
+  expect(close()).toBe(false)
+  storage.saveCode.mockRejectedValue(new Error('x'))
+  type('A3')
+  await tick(1000)
+  expect(close()).toBe(true)
+})
+
+test('explains a failed save, even when offline', async () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  const { deliver, storage } = setup()
+  await tick(0)
+  await click('a.py')
+  await deliver('a', loaded('A'))
+  storage.saveCode.mockRejectedValue(Object.assign(new Error('x'), { code: 'not-found' }))
+  type('A2')
+  await tick(1000)
+  expect(screen.getByText('Error')).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toContain('Could not save your code. not-found')
+  vi.restoreAllMocks()
 })
 
 test('reports a change that could not be saved', async () => {

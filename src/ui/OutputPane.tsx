@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import type { OutputLine } from '../runners/protocol'
 import type { RunOutcome } from '../runners/runClient'
 
@@ -19,7 +19,8 @@ function describe(outcome: RunOutcome): string {
   }
 }
 
-export function OutputPane(p: {
+// Memoized: thousands of lines must not render again on every keystroke in the editor.
+export const OutputPane = memo(function OutputPane(p: {
   lines: OutputLine[]
   status: RunStatus
   outcome: RunOutcome | null
@@ -50,4 +51,4 @@ export function OutputPane(p: {
       </div>
     </section>
   )
-}
+})

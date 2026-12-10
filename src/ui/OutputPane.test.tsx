@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import { OutputPane } from './OutputPane'
 
-const show = (p: Partial<Parameters<typeof OutputPane>[0]>) =>
+const show = (p: Partial<ComponentProps<typeof OutputPane>>) =>
   render(<OutputPane lines={[]} status="idle" outcome={null} onClear={() => {}} {...p} />)
 
 test('shows output as plain text', () => {

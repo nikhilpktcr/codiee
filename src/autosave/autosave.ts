@@ -7,6 +7,8 @@ export interface Autosaver {
   /** Drops unsaved edits. Use before deleting a file. */
   discard(fileId: string): void
   hasUnsaved(fileId: string): boolean
+  /** Whether any file's latest save failed, so its code exists only here. */
+  hasFailed(): boolean
   /** The latest code not yet known to be saved. */
   unsavedCode(fileId: string): string | undefined
 }
@@ -19,17 +21,18 @@ interface Entry {
 
 export function createAutosaver(opts: {
   save(fileId: string, code: string): Promise<void>
-  onStatus(status: SaveStatus): void
+  onStatus(status: SaveStatus, error?: unknown): void
   delayMs?: number
 }): Autosaver {
   const { save, onStatus, delayMs = 1000 } = opts
   // Each edit makes a new entry, so a save result counts only while its entry is current.
   const entries = new Map<string, Entry>()
 
-  function settled() {
-    const states = [...entries.values()].map((e) => e.state)
-    if (states.includes('failed')) onStatus('error')
-    else if (!states.length) onStatus('saved')
+  const hasFailed = () => [...entries.values()].some((e) => e.state === 'failed')
+
+  function settled(error?: unknown) {
+    if (hasFailed()) onStatus('error', error)
+    else if (!entries.size) onStatus('saved')
   }
 
   // Never waits for an earlier save: Firestore writes do not resolve while offline.
@@ -43,10 +46,10 @@ export function createAutosaver(opts: {
         entries.delete(fileId)
         settled()
       },
-      () => {
+      (error) => {
         if (entries.get(fileId) !== entry) return
         entry.state = 'failed'
-        settled()
+        settled(error)
       },
     )
   }
@@ -68,6 +71,7 @@ export function createAutosaver(opts: {
       entries.delete(fileId)
       settled()
     },
+    hasFailed,
     hasUnsaved: (fileId) => entries.has(fileId),
     unsavedCode: (fileId) => entries.get(fileId)?.code,
   }

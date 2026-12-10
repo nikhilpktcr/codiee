@@ -65,6 +65,12 @@ test('expands a collapsed folder when creating inside it', async () => {
   expect(fns.onToggle).toHaveBeenCalledWith('A')
 })
 
+test('expands every folder around a new file', async () => {
+  render(<Sidebar nodes={nodes} openFileId="f" expanded={new Set()} {...fns} />)
+  await user.click(row('New file'))
+  expect(fns.onToggle.mock.calls.flat().sort()).toEqual(['A', 'T'])
+})
+
 test('creates a folder beside the selected file', async () => {
   show(['A', 'T'])
   await user.click(row('two-sum.py'))

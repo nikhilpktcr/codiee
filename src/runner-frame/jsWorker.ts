@@ -1,6 +1,6 @@
 import type { RunError } from '../runners/protocol'
 import { transform } from 'sucrase'
-import { formatValue } from './format'
+import { formatValue, shorten } from './format'
 import { createOutputBuffer } from './outputBuffer'
 import type { FromWorker } from './worker'
 
@@ -14,7 +14,7 @@ const AsyncFunction = (async () => {}).constructor as new (body: string) => () =
 const print =
   (stream: 'stdout' | 'stderr') =>
   (...args: unknown[]) =>
-    output.push({ stream, text: args.map(formatValue).join(' ') })
+    output.push({ stream, text: shorten(args.map(formatValue).join(' ')) })
 
 Object.assign(self.console, {
   log: print('stdout'),
