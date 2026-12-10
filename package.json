@@ -3,12 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "npm run build:runner && vite",
-    "build": "npm run build:runner && vite build",
+    "dev": "npm run copy-pyodide && npm run build:runner && vite",
+    "build": "npm run copy-pyodide && npm run build:runner && vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "build:runner": "vite build -c vite.runner.config.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "copy-pyodide": "node scripts/copy-pyodide.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.0",
