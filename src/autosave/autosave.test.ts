@@ -99,3 +99,14 @@ test('an old failure does not replace newer code', async () => {
   await vi.advanceTimersByTimeAsync(1000)
   expect(save).toHaveBeenLastCalledWith('f', 'new')
 })
+
+test('gives back unsaved code', async () => {
+  save.mockRejectedValueOnce(new Error('x'))
+  a.change('f', '1')
+  expect(a.unsavedCode('f')).toBe('1')
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(a.unsavedCode('f')).toBe('1')
+  a.flush()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(a.unsavedCode('f')).toBeUndefined()
+})

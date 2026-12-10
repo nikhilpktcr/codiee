@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { useAuth } from '../auth/useAuth'
 import { db, firebaseReady } from '../firebase'
 import { createStorage } from '../storage/storage'
 import { NoAccess, Notice } from './Notice'
 import { SignIn } from './SignIn'
-import { Workspace } from './Workspace'
+
+// The editor is large, so load it only after sign-in.
+const Workspace = lazy(() => import('./Workspace').then((m) => ({ default: m.Workspace })))
 
 export function App() {
   const { user, loading, signIn, signOut } = useAuth()
@@ -17,6 +19,13 @@ export function App() {
   if (!storage || !uid) return <SignIn onSignIn={signIn} />
   if (deniedUid === uid) return <NoAccess uid={uid} onSignOut={signOut} />
   return (
-    <Workspace key={uid} storage={storage} onDenied={() => setDeniedUid(uid)} onSignOut={signOut} />
+    <Suspense fallback={<Notice>Loading...</Notice>}>
+      <Workspace
+        key={uid}
+        storage={storage}
+        onDenied={() => setDeniedUid(uid)}
+        onSignOut={signOut}
+      />
+    </Suspense>
   )
 }

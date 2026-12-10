@@ -7,6 +7,8 @@ export interface Autosaver {
   /** Drops unsaved edits. Use before deleting a file. */
   discard(fileId: string): void
   hasUnsaved(fileId: string): boolean
+  /** The latest code not yet known to be saved. */
+  unsavedCode(fileId: string): string | undefined
 }
 
 interface Entry {
@@ -67,5 +69,6 @@ export function createAutosaver(opts: {
       settled()
     },
     hasUnsaved: (fileId) => entries.has(fileId),
+    unsavedCode: (fileId) => entries.get(fileId)?.code,
   }
 }

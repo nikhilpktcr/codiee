@@ -1,0 +1,241 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import type { ContentState, Storage } from '../storage/storage'
+import type { TreeNode, WorkspaceState } from '../types'
+import { Workspace } from './Workspace'
+
+vi.mock('./EditorPane', () => ({
+  default: (p: { code: string; onChange(c: string): void }) => (
+    <textarea aria-label="Code" value={p.code} onChange={(e) => p.onChange(e.target.value)} />
+  ),
+}))
+
+const run = vi.fn()
+vi.mock('../runners/RunnerFrame', () => ({
+  useRunner: () => ({ client: { run, stop: vi.fn(), receive: vi.fn() }, frame: null }),
+}))
+
+const nodes: TreeNode[] = [
+  { id: 'D', type: 'folder', name: 'dir', parentId: null },
+  { id: 'a', type: 'file', name: 'a.py', parentId: null },
+  { id: 'b', type: 'file', name: 'b.js', parentId: null },
+  { id: 'c', type: 'file', name: 'c.js', parentId: 'D' },
+]
+const empty: WorkspaceState = { openFileId: null, expandedFolderIds: [], cursors: {} }
+const loaded = (code: string): ContentState => ({ state: 'loaded', code, pendingWrites: false })
+
+function setup(saved: WorkspaceState | Error = empty) {
+  const listeners: Record<string, (c: ContentState) => void> = {}
+  let emitNodes: (n: TreeNode[]) => void = () => {}
+  const storage = {
+    watchNodes: vi.fn((cb) => {
+      emitNodes = cb
+      cb(nodes)
+      return () => {}
+    }),
+    // Deliberately keeps delivering after unsubscribe, like a late network reply.
+    watchContent: vi.fn((id, cb) => {
+      listeners[id] = cb
+      return () => {}
+    }),
+    create: vi.fn(() => ({ id: 'new', saved: Promise.resolve() })),
+    rename: vi.fn().mockResolvedValue(undefined),
+    move: vi.fn().mockResolvedValue(undefined),
+    remove: vi.fn().mockResolvedValue(undefined),
+    saveCode: vi.fn().mockResolvedValue(undefined),
+    loadWorkspace: vi.fn(() =>
+      saved instanceof Error ? Promise.reject(saved) : Promise.resolve(saved),
+    ),
+    saveWorkspace: vi.fn().mockResolvedValue(undefined),
+  }
+  const onSignOut = vi.fn().mockResolvedValue(undefined)
+  render(
+    <Workspace storage={storage as unknown as Storage} onDenied={vi.fn()} onSignOut={onSignOut} />,
+  )
+  return {
+    storage,
+    onSignOut,
+    deliver: (id: string, c: ContentState) => act(async () => listeners[id](c)),
+    emitNodes: (n: TreeNode[]) => act(async () => emitNodes(n)),
+  }
+}
+
+const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+const click = async (name: string) => {
+  await act(async () => fireEvent.click(screen.getByRole('button', { name })))
+}
+const editor = () => screen.getByLabelText('Code') as HTMLTextAreaElement
+const type = (code: string) => fireEvent.change(editor(), { target: { value: code } })
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  run.mockReset()
+})
+afterEach(() => vi.useRealTimers())
+
+test('a late reply for another file is ignored', async () => {
+  const { deliver } = setup()
+  await tick(0)
+  await click('a.py')
+  await click('b.js')
+  await deliver('b', loaded('B'))
+  await deliver('a', loaded('A'))
+  expect(editor().value).toBe('B')
+})
+
+test('switching files saves the edited file at once', async () => {
+  const { deliver, storage } = setup()
+  await tick(0)
+  await click('a.py')
+  await deliver('a', loaded('A'))
+  type('A2')
+  await click('b.js')
+  expect(storage.saveCode.mock.calls).toEqual([['a', 'A2']])
+})
+
+test('autosaves', async () => {
+  const { deliver, storage } = setup()
+  await tick(0)
+  await click('a.py')
+  await deliver('a', loaded('A'))
+  type('A2')
+  expect(screen.getByText('Saving')).toBeTruthy()
+  await tick(1000)
+  expect(storage.saveCode.mock.calls).toEqual([['a', 'A2']])
+  expect(screen.getByText('Saved')).toBeTruthy()
+})
+
+test('Ctrl+S saves at once', async () => {
+  const { deliver, storage } = setup()
+  await tick(0)
+  await click('a.py')
+  await deliver('a', loaded('A'))
+  type('A2')
+  fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+  expect(storage.saveCode).toHaveBeenCalledWith('a', 'A2')
+})
+
+test('code that failed to save is still there on returning to the file', async () => {
+  const { deliver, storage } = setup()
+  await tick(0)
+  await click('a.py')
+  await deliver('a', loaded('A'))
+  storage.saveCode.mockRejectedValue(new Error('x'))
+  type('A2')
+  await click('b.js')
+  await click('a.py')
+  await deliver('a', loaded('A'))
+  expect(editor().value).toBe('A2')
+})
+
+test('a change from another device appears', async () => {
+  const { deliver } = setup()
+  await tick(0)
+  await click('a.py')
+  await deliver('a', loaded('A'))
+  await deliver('a', loaded('remote'))
+  expect(editor().value).toBe('remote')
+})
+
+test('a file not available offline cannot be edited', async () => {
+  const { deliver } = setup()
+  await tick(0)
+  await click('a.py')
+  await deliver('a', { state: 'unavailable' })
+  expect(screen.getByText('This file is not available offline.')).toBeTruthy()
+  expect(screen.queryByLabelText('Code')).toBeNull()
+})
+
+test('resumes the file and folders', async () => {
+  const { deliver } = setup({ openFileId: 'c', expandedFolderIds: ['D'], cursors: {} })
+  await tick(0)
+  await deliver('c', loaded('C'))
+  expect(editor().value).toBe('C')
+  expect(screen.getByRole('button', { name: 'c.js' })).toBeTruthy()
+})
+
+test('a deleted file is not reopened', async () => {
+  setup({ ...empty, openFileId: 'gone' })
+  await tick(0)
+  expect(screen.getByText('Choose or create a file.')).toBeTruthy()
+})
+
+test('remembers the open file and folders', async () => {
+  const { storage } = setup()
+  await tick(0)
+  await click('dir')
+  await click('a.py')
+  await tick(1000)
+  expect(storage.saveWorkspace).toHaveBeenLastCalledWith({
+    openFileId: 'a',
+    expandedFolderIds: ['D'],
+    cursors: {},
+  })
+})
+
+test('never overwrites saved state that could not be loaded', async () => {
+  const { storage } = setup(new Error('offline'))
+  await tick(0)
+  await click('a.py')
+  await tick(5000)
+  expect(storage.saveWorkspace).not.toHaveBeenCalled()
+})
+
+test('deleting a file with unsaved edits does not save it', async () => {
+  const { deliver, storage } = setup()
+  await tick(0)
+  await click('a.py')
+  await deliver('a', loaded('A'))
+  type('A2')
+  await click('Actions for a.py')
+  await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' })))
+  await click('Delete')
+  await tick(5000)
+  expect(storage.remove).toHaveBeenCalledWith(['a'])
+  expect(storage.saveCode).not.toHaveBeenCalled()
+})
+
+test('opens a file as soon as it is created', async () => {
+  const { storage, emitNodes, deliver } = setup()
+  await tick(0)
+  await click('New file')
+  const input = screen.getByRole('textbox', { name: 'Name' })
+  fireEvent.change(input, { target: { value: 'n.js' } })
+  await act(async () => fireEvent.keyDown(input, { key: 'Enter' }))
+  expect(storage.create).toHaveBeenCalledWith('file', null, 'n.js')
+  await emitNodes([...nodes, { id: 'new', type: 'file', name: 'n.js', parentId: null }])
+  await deliver('new', loaded(''))
+  expect(editor().value).toBe('')
+})
+
+test('runs the current code', async () => {
+  const { deliver } = setup()
+  await tick(0)
+  await click('a.py')
+  await deliver('a', loaded('A'))
+  type('A2')
+  await click('Run')
+  expect(run).toHaveBeenCalledWith('py', 'A2', expect.anything())
+})
+
+test('signing out saves first', async () => {
+  const { deliver, storage, onSignOut } = setup()
+  await tick(0)
+  await click('a.py')
+  await deliver('a', loaded('A'))
+  type('A2')
+  await click('Sign out')
+  expect(storage.saveCode).toHaveBeenCalledWith('a', 'A2')
+  expect(onSignOut).toHaveBeenCalled()
+})
+
+test('reports a change that could not be saved', async () => {
+  const { storage } = setup()
+  await tick(0)
+  storage.remove.mockRejectedValue(new Error('denied'))
+  await click('Actions for a.py')
+  await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' })))
+  await click('Delete')
+  await tick(0)
+  expect(screen.getByRole('alert').textContent).toContain('Could not save that change.')
+})

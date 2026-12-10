@@ -1,0 +1,125 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// The real app, with Firebase replaced by local storage.
+const FAKES: Record<string, string> = {
+  '**/src/firebase.ts*': `export const firebaseReady = true; export const auth = {}; export const db = {}`,
+  '**/src/auth/useAuth.ts*': `
+    export const useAuth = () => ({ user: { uid: 'u' }, loading: false, signIn() {}, async signOut() {} })`,
+  '**/src/storage/storage.ts*': `
+    const read = (k, d) => JSON.parse(localStorage.getItem(k) ?? JSON.stringify(d))
+    const write = (k, v) => localStorage.setItem(k, JSON.stringify(v))
+    export function createStorage() {
+      let watcher
+      const setNodes = (n) => { write('nodes', n); watcher(n) }
+      const nodes = () => read('nodes', [])
+      return {
+        watchNodes(cb) { watcher = cb; cb(nodes()); return () => {} },
+        watchContent(id, cb) {
+          cb({ state: 'loaded', code: read('code-' + id, ''), pendingWrites: false })
+          return () => {}
+        },
+        create(type, parentId, name) {
+          const id = crypto.randomUUID()
+          setNodes([...nodes(), { id, type, name, parentId }])
+          return { id, saved: Promise.resolve() }
+        },
+        async rename(id, name) { setNodes(nodes().map((n) => (n.id === id ? { ...n, name } : n))) },
+        async move(id, parentId) { setNodes(nodes().map((n) => (n.id === id ? { ...n, parentId } : n))) },
+        async remove(ids) { setNodes(nodes().filter((n) => !ids.includes(n.id))) },
+        async saveCode(id, code) { write('code-' + id, code) },
+        async loadWorkspace() { return read('ws', { openFileId: null, expandedFolderIds: [], cursors: {} }) },
+        async saveWorkspace(s) { write('ws', s) },
+      }
+    }`,
+}
+
+const output = (page: Page) => page.getByRole('region', { name: 'Output' })
+
+async function newFile(page: Page, name: string) {
+  await page.getByRole('button', { name: 'New file' }).click()
+  await page.getByRole('textbox', { name: 'Name' }).fill(name)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.file-name')).toHaveText(name)
+  await expect(page.locator('.monaco-editor').first()).toBeVisible()
+  await page.locator('.monaco-editor .view-lines').click()
+}
+/** Pastes, so that the editor does not add closing brackets or indentation. */
+async function write(page: Page, code: string) {
+  await page.keyboard.press('Control+A')
+  await page.evaluate((t) => navigator.clipboard.writeText(t), code)
+  await page.keyboard.press("Control+V")
+  // Pasting reads the clipboard asynchronously.
+  await expect(page.locator(".view-lines")).toContainText(code.split("\n")[0])
+}
+
+test.beforeEach(async ({ page }) => {
+  for (const [url, body] of Object.entries(FAKES))
+    await page.route(url, (r) => r.fulfill({ body, contentType: 'text/javascript' }))
+  await page.goto('/')
+})
+
+test('runs each language', async ({ page }) => {
+  await newFile(page, 'a.js')
+  await write(page, 'console.log([1, 2])')
+  await page.getByRole('button', { name: 'Run' }).click()
+  await expect(output(page)).toContainText('[1, 2]')
+  await expect(output(page)).toContainText('Finished in')
+
+  await newFile(page, 'b.ts')
+  await write(page, 'const x: number = 42; console.log(x)')
+  await page.keyboard.press('Control+Enter')
+  await expect(output(page)).toContainText('42')
+
+  await newFile(page, 'c.py')
+  await write(page, 'print(sum([3, 4]))')
+  await page.keyboard.press('Control+Enter')
+  await expect(output(page)).toContainText('7', { timeout: 30_000 })
+})
+
+test('stops an endless loop by hand and by time limit', async ({ page }) => {
+  await newFile(page, 'a.js')
+  await write(page, 'while (true) {}')
+  await page.keyboard.press('Control+Enter')
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await expect(output(page).getByText('Stopped', { exact: true })).toBeVisible()
+  await page.keyboard.press('Control+Enter')
+  await expect(output(page)).toContainText('Stopped after 10 seconds', { timeout: 15_000 })
+})
+
+test('resumes after a reload', async ({ page }) => {
+  await page.getByRole('button', { name: 'New folder' }).click()
+  await page.getByRole('textbox', { name: 'Name' }).fill('arrays')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'arrays', exact: true }).click()
+  await newFile(page, 'a.js')
+  await write(page, 'let a = 1\nlet b = 2\nlet c = 3')
+  await page.keyboard.press('ArrowUp')
+  await expect(page.getByRole('status').getByText('Saved')).toBeVisible()
+  await page.waitForTimeout(1500)
+  await page.reload()
+  await expect(page.locator('.view-lines')).toContainText('let b = 2')
+  await expect(page.getByRole('button', { name: 'a.js', exact: true })).toBeVisible()
+  await page.keyboard.type('X')
+  await expect(page.locator('.view-lines')).toContainText('let b = 2X')
+})
+
+test('shows TypeScript errors, but not for names shared with browsers', async ({ page }) => {
+  await newFile(page, 'a.ts')
+  await write(page, "const name = 'a'; console.log(name)\nconst wrong: number = 'text'\nawait 0")
+  await expect(page.locator('.squiggly-error')).toHaveCount(1, { timeout: 15_000 })
+})
+
+test('keeps fast typing', async ({ page }) => {
+  await newFile(page, 'a.py')
+  const text = 'abcdefghijklmnopqrstuvwxyz'.repeat(4)
+  await page.keyboard.type(text)
+  await expect(page.locator('.view-lines')).toContainText(text)
+})
+
+test('looks right', async ({ page }) => {
+  await newFile(page, 'two-sum.py')
+  await write(page, 'def two_sum(nums, target):\n    return nums\n\nprint(two_sum([1, 2], 3))\n1 / 0')
+  await page.keyboard.press('Control+Enter')
+  await expect(output(page)).toContainText('ZeroDivisionError', { timeout: 30_000 })
+  await page.screenshot({ path: 'test-results/screen.png' })
+})

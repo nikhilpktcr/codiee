@@ -1,0 +1,53 @@
+import { useEffect, useRef } from 'react'
+import type { OutputLine } from '../runners/protocol'
+import type { RunOutcome } from '../runners/runClient'
+
+export type RunStatus = 'idle' | 'loading-python' | 'running'
+
+function describe(outcome: RunOutcome): string {
+  switch (outcome.kind) {
+    case 'finished':
+      return `Finished in ${Math.round(outcome.durationMs)} ms`
+    case 'stopped':
+      return 'Stopped'
+    case 'timeout':
+      return 'Stopped after 10 seconds'
+    case 'error': {
+      const { line, message } = outcome.error
+      return line ? `Line ${line}: ${message}` : message
+    }
+  }
+}
+
+export function OutputPane(p: {
+  lines: OutputLine[]
+  status: RunStatus
+  outcome: RunOutcome | null
+  onClear(): void
+}) {
+  const end = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // No implicit return: newer browsers return a promise here, which React rejects.
+    end.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [p.lines, p.outcome])
+
+  return (
+    <section className="output" aria-label="Output">
+      <header>
+        <h2>Output</h2>
+        <button onClick={p.onClear}>Clear</button>
+      </header>
+      <div className="output-body">
+        {p.lines.map((line, i) => (
+          <div key={i} className={line.stream}>
+            {line.text || ' '}
+          </div>
+        ))}
+        {p.status === 'loading-python' && <p className="outcome">Loading Python...</p>}
+        {p.status === 'running' && <p className="outcome">Running...</p>}
+        {p.outcome && <p className={`outcome ${p.outcome.kind}`}>{describe(p.outcome)}</p>}
+        <div ref={end} />
+      </div>
+    </section>
+  )
+}

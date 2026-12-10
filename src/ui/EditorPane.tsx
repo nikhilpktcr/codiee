@@ -1,0 +1,82 @@
+import { useEffect, useRef } from 'react'
+import type { CursorState, Language } from '../types'
+import { monaco } from './monacoSetup'
+
+const MONACO_LANGUAGE: Record<Language, string> = {
+  js: 'javascript',
+  ts: 'typescript',
+  py: 'python',
+}
+
+/**
+ * Give this a new `key` for each file. After mounting, `code` is used only when `revision`
+ * changes, so a late render cannot undo typing.
+ */
+export default function EditorPane(p: {
+  language: Language
+  code: string
+  revision: number
+  cursor: CursorState | undefined
+  onChange(code: string): void
+  onCursor(cursor: CursorState): void
+}) {
+  const container = useRef<HTMLDivElement>(null)
+  const editorRef = useRef<monaco.editor.IStandaloneCodeEditor>(null)
+  const props = useRef(p)
+  props.current = p
+
+  useEffect(() => {
+    const { language, code, cursor } = props.current
+    // The extension in the URI tells the type checker whether this is JS or TS.
+    const uri = monaco.Uri.parse(`file:///${crypto.randomUUID()}.${language}`)
+    const model = monaco.editor.createModel(code, MONACO_LANGUAGE[language], uri)
+    const editor = monaco.editor.create(container.current!, {
+      model,
+      theme: 'vs-dark',
+      automaticLayout: true,
+      fontSize: 14,
+      minimap: { enabled: false },
+      scrollBeyondLastLine: false,
+      tabSize: language === 'py' ? 4 : 2,
+      detectIndentation: false,
+      ariaLabel: 'Code',
+    })
+    editorRef.current = editor
+    if (cursor) {
+      editor.setPosition({ lineNumber: cursor.line, column: cursor.column })
+      editor.setScrollTop(cursor.scrollTop)
+    }
+    editor.focus()
+
+    const reportCursor = () => {
+      const at = editor.getPosition()
+      if (!at) return
+      props.current.onCursor({
+        line: at.lineNumber,
+        column: at.column,
+        scrollTop: editor.getScrollTop(),
+      })
+    }
+    editor.onDidChangeModelContent(() => props.current.onChange(model.getValue()))
+    editor.onDidChangeCursorPosition(reportCursor)
+    editor.onDidScrollChange(reportCursor)
+
+    return () => {
+      editorRef.current = null
+      editor.dispose()
+      model.dispose()
+    }
+  }, [])
+
+  useEffect(() => {
+    const editor = editorRef.current
+    const model = editor?.getModel()
+    const { code } = props.current
+    if (!editor || !model || model.getValue() === code) return
+    const view = editor.saveViewState()
+    model.setValue(code)
+    editor.restoreViewState(view)
+  }, [p.revision])
+
+  return <div className="editor" ref={container} />
+}
