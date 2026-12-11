@@ -8,7 +8,7 @@ import { folderPath, languageOf, untitledName } from '../tree/tree'
 import type { CursorState, NodeType, TreeNode } from '../types'
 import { ConfirmDialog } from './ConfirmDialog'
 import EditorPane from './EditorPane'
-import { Laptop } from './Laptop'
+import { Logo } from './Logo'
 import { OutputPane, type RunStatus } from './OutputPane'
 import { shouldApplyRemote } from './shouldApplyRemote'
 import { Sidebar } from './Sidebar'
@@ -313,8 +313,7 @@ export function Workspace(p: {
         <>
           <aside className="clay">
             <h1 className="brand">
-              <Laptop />
-              codiee
+              <Logo />
             </h1>
             <Sidebar
               nodes={nodes ?? []}

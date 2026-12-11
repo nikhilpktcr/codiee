@@ -21,5 +21,7 @@ const vercelHeaders: Plugin = {
 
 export default defineConfig({
   plugins: [react(), vercelHeaders],
+  // Reading a half-saved file leaves a blank page until the next save.
+  server: { watch: { awaitWriteFinish: { stabilityThreshold: 150, pollInterval: 30 } } },
   test: { globals: true, environment: 'node', include: ['src/**/*.test.{ts,tsx}'] },
 })

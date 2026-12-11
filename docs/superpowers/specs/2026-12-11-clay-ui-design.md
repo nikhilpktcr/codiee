@@ -20,7 +20,7 @@ Make the sign-in and editor screens look and feel designed. Saving, running and 
 
 ## Sign-in
 
-"codiee" is an array of six clay tiles. Pointer i searches from the left until it matches pointer j on the second "e". It plays once, and is skipped when reduced motion is preferred.
+A laptop opens, types a two-pointer search, runs it on an array, and repeats. It tilts towards the mouse. With reduced motion it shows the finished result. (Replaced the letter tiles at the user's request for more motion.)
 
 ## Editor
 
