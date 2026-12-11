@@ -38,7 +38,7 @@ The app shows "Firebase is not configured" until you finish the setup below.
 ## Deploy to Vercel
 
 1. Push this repository to GitHub, then import it at [vercel.com/new](https://vercel.com/new).
-2. Add the four `VITE_FIREBASE_*` values under Environment Variables. Add `VITE_CONTACT_EMAIL` too, to show a public contact address on the privacy policy. Then deploy.
+2. Add the four `VITE_FIREBASE_*` values under Environment Variables. Add `VITE_CONTACT_KEY` too, so that the contact page can email you: enter your address at [web3forms.com](https://web3forms.com) to get a key. Then deploy.
 3. In Firebase, go to Authentication > Settings > Authorized domains and add your Vercel domain.
 
 ## Safety

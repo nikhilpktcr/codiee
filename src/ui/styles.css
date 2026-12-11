@@ -1028,8 +1028,40 @@ a {
 #root:has(> .policy) {
   display: flow-root; /* Keeps the margin inside, so the page background covers it. */
 }
-.policy-link {
+.policy-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
   font-size: 14px;
+}
+.contact .field {
+  margin-top: 20px;
+  max-width: 520px;
+}
+.contact .field input,
+.contact .field textarea {
+  margin-bottom: 8px;
+  font-size: 16px; /* Smaller text makes iPhones zoom in. */
+}
+.contact > .clay-button {
+  margin-top: 20px;
+}
+.field textarea {
+  width: 100%;
+  min-height: 140px;
+  padding: 10px 12px;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  border-radius: 13px;
+  background: var(--well);
+  box-shadow: var(--pressed);
+  resize: vertical;
+}
+.contact .field .trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
 }
 .policy {
   max-width: 760px;

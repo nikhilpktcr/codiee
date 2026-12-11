@@ -51,9 +51,14 @@ export function AccountDialog(p: {
         {p.account.email && <small>{p.account.email}</small>}
       </p>
       <PhoneForm storage={p.storage} />
-      <a href="/privacy" target="_blank" rel="noreferrer">
-        Privacy policy
-      </a>
+      <p className="policy-links">
+        <a href="/privacy" target="_blank" rel="noreferrer">
+          Privacy policy
+        </a>
+        <a href="/contact" target="_blank" rel="noreferrer">
+          Contact
+        </a>
+      </p>
       <div className="dialog-actions spread">
         <button className="clay-button danger" onClick={() => setDeleting('asking')}>
           Delete account

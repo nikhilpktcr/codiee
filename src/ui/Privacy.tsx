@@ -1,7 +1,5 @@
 import { Logo } from './Logo'
 
-const CONTACT = import.meta.env.VITE_CONTACT_EMAIL
-
 /** Keep this true: update it whenever codiee starts to store or share something new. */
 export function Privacy() {
   return (
@@ -52,7 +50,8 @@ export function Privacy() {
       <p>
         Until you delete it. You can delete files at any time, and remove your phone number under
         Account. Deleting your account deletes your files, phone number and sign-in account. Google
-        may keep backup copies for a limited time afterwards.
+        may keep backup copies for a limited time afterwards. Questions you sent by email are not
+        deleted with your account; ask on the contact page to have them removed.
       </p>
 
       <h2>Your choices</h2>
@@ -61,14 +60,11 @@ export function Privacy() {
         account.
       </p>
 
-      {CONTACT && (
-        <>
-          <h2>Questions</h2>
-          <p>
-            Write to <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
-          </p>
-        </>
-      )}
+      <h2>Questions</h2>
+      <p>
+        Use the <a href="/contact">contact page</a>. Your name, email address and question are sent
+        by email to the person who runs codiee, through a service called Web3Forms.
+      </p>
     </main>
   )
 }

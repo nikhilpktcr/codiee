@@ -39,9 +39,10 @@ export function SignIn({ onSignIn }: { onSignIn(): Promise<void> }) {
             {error}
           </p>
         )}
-        <a className="policy-link" href="/privacy">
-          Privacy policy
-        </a>
+        <p className="policy-links">
+          <a href="/privacy">Privacy policy</a>
+          <a href="/contact">Contact</a>
+        </p>
       </section>
       <LoginScene />
     </main>

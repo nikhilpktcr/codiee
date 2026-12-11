@@ -323,6 +323,38 @@ test('privacy policy can be read without signing in, on any screen', async ({ pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })
 
+test('contact page sends a question without signing in', async ({ page }) => {
+  await page.route('**/src/contactKey.ts*', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: "export const CONTACT_KEY = 'test'" }),
+  )
+  let works = false
+  let sent: Record<string, string> = {}
+  await page.route('https://api.web3forms.com/**', (route) => {
+    sent = route.request().postDataJSON() ?? sent
+    return route.fulfill({
+      status: works ? 200 : 500,
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      json: { success: works },
+    })
+  })
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto('/contact')
+  await page.getByLabel('Your name').fill('Asha')
+  await page.getByLabel('Your email').fill('asha@example.com')
+  await page.getByLabel('Your question').fill('How do I rename a file?')
+  await page.screenshot({ path: 'test-results/contact.png', fullPage: true })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+
+  await page.getByRole('button', { name: 'Send question' }).click()
+  await expect(page.getByRole('alert')).toContainText('Could not send')
+  await expect(page.getByLabel('Your question')).toHaveValue('How do I rename a file?')
+
+  works = true
+  await page.getByRole('button', { name: 'Send question' }).click()
+  await expect(page.getByText('Question sent.')).toBeVisible()
+  expect(sent).toMatchObject({ name: 'Asha', email: 'asha@example.com', message: 'How do I rename a file?' })
+})
+
 test('keeps an optional phone number', async ({ page }) => {
   await page.getByRole('button', { name: 'Account' }).click()
   await page.getByLabel('Phone number (optional)').fill('+91 98765 43210')
