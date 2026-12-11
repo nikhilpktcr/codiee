@@ -1,25 +1,10 @@
 import { useEffect, useState } from 'react'
+import { DEMO_ANSWER, DEMO_CODE, DEMO_NUMS } from './loginDemo'
 
-const CODE = `def two_sum(nums, target):
-    i, j = 0, len(nums) - 1
-    while i < j:
-        total = nums[i] + nums[j]
-        if total == target:
-            return i, j
-        if total < target: i += 1
-        else: j -= 1`
-const NUMS = [1, 2, 4, 7, 11, 15]
-const TARGET = 9
-/** Where the pointers are at each step of the search above. */
-const STEPS = [
-  [0, 5],
-  [0, 4],
-  [0, 3],
-  [1, 3],
-]
-const LAST = CODE.length + STEPS.length
+// Typing the code, then one step for each number, then the answer.
+const LAST = DEMO_CODE.length + DEMO_NUMS.length + 1
 
-const TOKEN = /\b(def|while|if|else|return)\b|\b(\d+)\b|\b(two_sum|len)\b/g
+const TOKEN = /\b(for|in)\b|\b(\d+)\b|\b(print)\b/g
 
 function highlight(code: string) {
   const parts = []
@@ -39,7 +24,7 @@ function highlight(code: string) {
 
 const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** A laptop that types a search, runs it, and starts again. Decoration only. */
+/** A laptop that types a short sum, runs it, and starts again. Decoration only. */
 export function LoginScene() {
   // Counts typed characters, then steps of the search.
   const [tick, setTick] = useState(() => (prefersStill() ? LAST : 0))
@@ -48,7 +33,7 @@ export function LoginScene() {
   useEffect(() => {
     if (prefersStill()) return
     const delay =
-      tick === 0 ? 1300 : tick < CODE.length ? 26 : tick === CODE.length ? 500 : tick < LAST ? 950 : 4500
+      tick === 0 ? 1300 : tick < DEMO_CODE.length ? 55 : tick === DEMO_CODE.length ? 500 : tick < LAST ? 950 : 4500
     const timer = setTimeout(() => setTick(tick === LAST ? 0 : tick + 1), delay)
     return () => clearTimeout(timer)
   }, [tick])
@@ -61,11 +46,11 @@ export function LoginScene() {
     return () => window.removeEventListener('pointermove', onMove)
   }, [])
 
-  const step = tick - CODE.length - 1
-  const [i, j] = STEPS[Math.max(step, 0)]
+  const step = tick - DEMO_CODE.length - 1
   const running = step >= 0
-  const found = tick === LAST
-  const sum = NUMS[i] + NUMS[j]
+  const done = tick === LAST
+  const at = Math.min(Math.max(step, 0), DEMO_NUMS.length - 1)
+  const total = DEMO_NUMS.slice(0, at + 1).reduce((a, b) => a + b, 0)
 
   return (
     <div className="scene" aria-hidden>
@@ -79,29 +64,25 @@ export function LoginScene() {
         <div className="machine-lid">
           <div className="machine-screen">
             <pre>
-              {highlight(CODE.slice(0, tick))}
+              {highlight(DEMO_CODE.slice(0, tick))}
               {!running && <span className="caret" />}
             </pre>
             <div className={running ? 'run-view shown' : 'run-view'}>
               <div className="cells">
-                {NUMS.map((n, at) => {
-                  const pointer = at === i ? 'i' : at === j ? 'j' : ''
-                  return (
-                    <span key={n} className={`cell ${pointer} ${found && pointer ? 'match' : ''}`}>
-                      {n}
-                    </span>
-                  )
-                })}
-                <span className="marker i" style={{ left: `${(i + 0.5) * (100 / NUMS.length)}%` }}>
-                  i
-                </span>
-                <span className="marker j" style={{ left: `${(j + 0.5) * (100 / NUMS.length)}%` }}>
-                  j
+                {DEMO_NUMS.map((n, i) => (
+                  <span key={n} className={running && (done || i <= at) ? 'cell added' : 'cell'}>
+                    {n}
+                  </span>
+                ))}
+                <span
+                  className="marker"
+                  style={{ left: `${(at + 0.5) * (100 / DEMO_NUMS.length)}%` }}
+                >
+                  n
                 </span>
               </div>
-              <p className={found ? 'verdict found' : 'verdict'}>
-                {NUMS[i]} + {NUMS[j]} = {sum}
-                <small>{found ? 'Found it' : sum > TARGET ? 'Too big' : 'Too small'}</small>
+              <p className={done ? 'verdict done' : 'verdict'}>
+                {done ? `Output: ${DEMO_ANSWER}` : `total = ${total}`}
               </p>
             </div>
           </div>

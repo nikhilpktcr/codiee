@@ -358,7 +358,7 @@ button:disabled {
 .machine-screen pre {
   margin: 0;
   font:
-    500 2.75cqw/1.55 'JetBrains Mono Variable',
+    500 4.1cqw/1.55 'JetBrains Mono Variable',
     monospace;
   font-variant-ligatures: none;
   color: var(--ink);
@@ -417,32 +417,29 @@ button:disabled {
 .cells {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  width: 62%;
-  padding-bottom: 6cqw;
+  grid-template-columns: repeat(4, 1fr);
+  width: 52%;
+  padding-bottom: 7cqw;
   font:
-    600 3cqw 'Fredoka Variable',
+    600 4cqw 'Fredoka Variable',
     sans-serif;
 }
 .cell {
   display: grid;
   place-content: center;
-  height: 8.4cqw;
+  height: 10cqw;
   margin: 0 5%;
-  border-radius: 2.2cqw;
+  border-radius: 2.6cqw;
   background: var(--raised);
   box-shadow: var(--puff-small);
   transition:
     background 0.35s,
     color 0.35s;
 }
-.cell.match {
+.cell.added {
   color: var(--on-orange);
   background: var(--orange);
   animation: hop 0.5s;
-}
-.cell.match.j {
-  background: var(--peach);
 }
 @keyframes hop {
   40% {
@@ -452,34 +449,24 @@ button:disabled {
 .marker {
   position: absolute;
   bottom: 0;
-  width: 4.4cqw;
-  margin-left: -2.2cqw;
-  border-radius: 1.4cqw;
-  font-size: 2.5cqw;
-  line-height: 4.2cqw;
+  width: 5cqw;
+  margin-left: -2.5cqw;
+  border-radius: 1.5cqw;
+  font-size: 3cqw;
+  line-height: 4.8cqw;
   text-align: center;
   color: var(--on-orange);
-  background: var(--orange);
-  transition: left 0.5s cubic-bezier(0.3, 1.3, 0.5, 1);
-}
-.marker.j {
   background: var(--peach);
+  transition: left 0.5s cubic-bezier(0.3, 1.3, 0.5, 1);
 }
 .machine .verdict {
   flex: none;
   font:
-    600 3.4cqw/1.3 'Fredoka Variable',
+    600 4.4cqw/10cqw 'Fredoka Variable',
     sans-serif;
-  text-align: right;
+  color: var(--ink);
 }
-.verdict small {
-  display: block;
-  font-size: 2.5cqw;
-  font-weight: 500;
-  color: var(--ink-soft);
-}
-.verdict.found,
-.verdict.found small {
+.machine .verdict.done {
   color: var(--orange);
 }
 

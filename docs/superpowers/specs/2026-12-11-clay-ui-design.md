@@ -20,7 +20,7 @@ Make the sign-in and editor screens look and feel designed. Saving, running and 
 
 ## Sign-in
 
-A laptop opens, types a two-pointer search, runs it on an array, and repeats. It tilts towards the mouse. With reduced motion it shows the finished result. (Replaced the letter tiles at the user's request for more motion.)
+A laptop opens, types a short sum, runs it one number at a time, and repeats. It tilts towards the mouse. With reduced motion it shows the finished result. (Replaced the letter tiles at the user's request for more motion.)
 
 ## Editor
 

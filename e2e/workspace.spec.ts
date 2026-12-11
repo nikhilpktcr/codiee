@@ -221,7 +221,7 @@ test('looks right with no file open, and signed out', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible()
   await page.waitForTimeout(4000)
   await page.screenshot({ path: 'test-results/signin-typing.png' })
-  await expect(page.getByText('Found it')).toBeVisible({ timeout: 25_000 })
+  await expect(page.getByText('Output: 20')).toBeVisible({ timeout: 25_000 })
   await page.waitForTimeout(800)
   await page.screenshot({ path: 'test-results/signin.png' })
   await page.setViewportSize({ width: 360, height: 700 })

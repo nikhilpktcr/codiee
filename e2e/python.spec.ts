@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { DEMO_ANSWER, DEMO_CODE } from '../src/ui/loginDemo'
 import { openRunner, result, run, start, stop } from './helper'
 
 const requests = (page: import('@playwright/test').Page) =>
@@ -128,4 +129,11 @@ test.describe('memoized recursion', () => {
     const code = memo('return n', 'f(1), f(1), f.cache_info().hits')
     expect((await run(page, 'py', code)).text).toBe('1 1 1')
   })
+})
+
+test('the code on the sign-in screen is correct', async ({ page }) => {
+  await openRunner(page)
+  const { text, error } = await run(page, 'py', DEMO_CODE)
+  expect(error).toBeUndefined()
+  expect(text).toBe(String(DEMO_ANSWER))
 })
