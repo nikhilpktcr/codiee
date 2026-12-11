@@ -306,6 +306,69 @@ button:disabled {
   }
 }
 
+/* Tiny laptop beside the name */
+.laptop {
+  flex: none;
+  width: 38px;
+  overflow: visible;
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.6));
+}
+.notice .laptop {
+  width: 84px;
+}
+.laptop .case {
+  fill: var(--orange);
+}
+.laptop .glass {
+  fill: #000;
+}
+.laptop .notch {
+  fill: var(--on-orange);
+  opacity: 0.45;
+}
+.laptop .lid {
+  transform-origin: 20px 23px;
+  animation: lid 0.7s cubic-bezier(0.3, 1.4, 0.6, 1) backwards;
+}
+.laptop .code {
+  fill: var(--peach);
+  transform-box: fill-box;
+  transform-origin: left;
+  animation: type 6s 0.7s infinite backwards;
+}
+.laptop .two {
+  fill: var(--orange);
+  animation-delay: 1.3s;
+}
+.laptop .three {
+  animation-delay: 2.1s;
+}
+@keyframes lid {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes type {
+  0% {
+    transform: scaleX(0);
+    animation-timing-function: steps(6);
+  }
+  10%,
+  70% {
+    transform: none;
+    opacity: 1;
+  }
+  76% {
+    transform: none;
+    opacity: 0;
+  }
+  77%,
+  100% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+}
+
 /* Workspace */
 .workspace {
   height: 100vh;
@@ -343,6 +406,9 @@ button:disabled {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 0 4px 12px;
   font-size: 26px;
   font-weight: 600;

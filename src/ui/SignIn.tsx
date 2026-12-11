@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { GoogleIcon } from './icons'
+import { Laptop } from './Laptop'
 import { Notice } from './Notice'
 
 const CANCELLED = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request']
@@ -38,6 +39,7 @@ export function SignIn({ onSignIn }: { onSignIn(): Promise<void> }) {
 
   return (
     <Notice>
+      <Laptop />
       <Wordmark />
       <p className="tagline">Practise algorithms. Pick up where you stopped.</p>
       <button className="clay-button primary big" onClick={signIn}>
