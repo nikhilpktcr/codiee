@@ -1,6 +1,6 @@
 # codiee
 
-A private playground for practising data structures and algorithms in JavaScript, TypeScript and Python. Code runs in your browser and autosaves to Firebase.
+A playground for practising data structures and algorithms in JavaScript, TypeScript and Python. Code runs in your browser and autosaves to Firebase.
 
 ## Run it locally
 
@@ -33,7 +33,7 @@ The app shows "Firebase is not configured" until you finish the setup below.
    npx firebase-tools deploy --only firestore:rules --project YOUR_PROJECT_ID
    ```
 
-6. **Give yourself access.** Restart `npm run dev` and sign in. The app shows your user ID. In Firestore Database, start a collection named `config` with a document ID of `access`. Add a field `uids` of type array, with your user ID as a string inside it. Reload the app.
+6. **Try it.** Restart `npm run dev` and sign in. Anyone with a Google account can, and sees only their own files.
 
 ## Deploy to Vercel
 

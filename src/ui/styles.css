@@ -249,7 +249,7 @@ button:disabled {
 
 /* Sign-in */
 .login {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   align-items: center;
@@ -533,8 +533,7 @@ button:disabled {
 
 /* Workspace */
 .workspace {
-  height: 100vh;
-  min-width: 900px;
+  height: var(--app-height, 100dvh);
   padding: 16px;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
@@ -879,6 +878,106 @@ button:disabled {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
+}
+
+/* Small screens: one panel at a time */
+.workspace.narrow {
+  padding: 10px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.workspace.narrow > aside,
+.workspace.narrow > main,
+.workspace.narrow > .output {
+  padding: 12px;
+  border-radius: 24px;
+}
+.narrow:not([data-view='files']) > aside.clay,
+.narrow:not([data-view='code']) > main.clay,
+.narrow:not([data-view='output']) > .output.clay {
+  display: none;
+}
+.narrow .toolbar .square {
+  display: none;
+}
+.narrow .toolbar,
+.narrow .output > header {
+  margin-bottom: 10px;
+}
+.narrow .row-name {
+  min-height: 44px;
+}
+.narrow .row-menu {
+  width: 44px;
+}
+.narrow .clay-button {
+  min-height: 44px;
+}
+.narrow .menu button {
+  padding: 11px 14px;
+}
+/* Smaller text makes phones zoom in on focus. */
+.narrow input {
+  font-size: 16px;
+}
+.view-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 6px;
+  border-radius: 22px;
+  background: var(--clay);
+  box-shadow: var(--puff-small);
+}
+.view-tabs button {
+  min-height: 44px;
+  border-radius: 16px;
+  color: var(--ink-soft);
+}
+.view-tabs button[aria-current] {
+  color: var(--on-orange);
+  background: var(--orange);
+  box-shadow: var(--puff-small);
+}
+.symbols {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  margin: 10px -12px -4px;
+  padding: 0 12px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.symbols button {
+  flex: none;
+  min-width: 44px;
+  min-height: 42px;
+  padding: 0 10px;
+  border-radius: 13px;
+  font-size: 16px;
+  background: var(--raised);
+  box-shadow: var(--puff-small);
+}
+@media (hover: none) {
+  .row-menu {
+    opacity: 1;
+  }
+}
+@media (max-width: 480px) {
+  .start-choice {
+    flex-direction: row;
+    justify-content: flex-start;
+    width: 230px;
+    padding: 12px 18px;
+  }
+  .badge.large {
+    width: 40px;
+    height: 40px;
+    border-radius: 14px;
+    font-size: 16px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

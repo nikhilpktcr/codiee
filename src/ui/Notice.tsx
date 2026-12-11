@@ -9,17 +9,13 @@ export function Notice({ children }: { children: ReactNode }) {
   )
 }
 
-export function NoAccess({ uid, onSignOut }: { uid: string; onSignOut(): void }) {
+export function NoAccess({ onSignOut }: { onSignOut(): void }) {
   return (
     <Notice>
-      <p>This account does not have access. Your user ID:</p>
-      <p>
-        <code>{uid}</code> 
-        <button className="clay-button small" onClick={() => navigator.clipboard.writeText(uid)}>
-          Copy
-        </button>
-      </p>
-      <p>Add it to the access list described in the README, then reload this page.</p>
+      <p>codiee could not open your files.</p>
+      <button className="clay-button primary" onClick={() => location.reload()}>
+        Try again
+      </button>
       <button className="clay-button" onClick={onSignOut}>
         Sign out
       </button>

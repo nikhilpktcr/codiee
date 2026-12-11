@@ -7,15 +7,18 @@ import type { Storage } from '../storage/storage'
 import { folderPath, languageOf, untitledName } from '../tree/tree'
 import type { CursorState, NodeType, TreeNode } from '../types'
 import { ConfirmDialog } from './ConfirmDialog'
-import EditorPane from './EditorPane'
+import EditorPane, { type EditorCommand } from './EditorPane'
 import { Logo } from './Logo'
 import { OutputPane, type RunStatus } from './OutputPane'
 import { shouldApplyRemote } from './shouldApplyRemote'
 import { Sidebar } from './Sidebar'
 import { Splitter } from './Splitter'
 import { StartScreen } from './StartScreen'
+import { SymbolBar } from './SymbolBar'
 import { Toolbar } from './Toolbar'
 import { useLayout } from './useLayout'
+import { useNarrow } from './useNarrow'
+import { ViewTabs, type View } from './ViewTabs'
 
 /** The file being edited. `revision` rises when the code changes from outside the editor. */
 type OpenDoc =
@@ -181,9 +184,17 @@ export function Workspace(p: {
   const [runStatus, setRunStatus] = useState<RunStatus>('idle')
   const [outcome, setOutcome] = useState<RunOutcome | null>(null)
   const [ranFileId, setRanFileId] = useState<string | null>(null)
-  const [goTo, setGoTo] = useState<{ line: number } | null>(null)
-  const goToLine = useCallback((line: number) => setGoTo({ line }), [])
   const { layout, change: changeLayout } = useLayout()
+  const [command, setCommand] = useState<EditorCommand | null>(null)
+  const goToLine = useCallback((line: number) => {
+    setCommand({ kind: 'line', line })
+    setChosenView('code')
+  }, [])
+
+  const narrow = useNarrow()
+  const [chosenView, setChosenView] = useState<View | null>(null)
+  const view = chosenView ?? (openId ? 'code' : 'files')
+  const showFiles = narrow || !layout.sidebarHidden
   const code = doc?.state === 'loaded' && doc.fileId === openId ? doc.code : null
 
   function runCode() {
@@ -201,6 +212,7 @@ export function Workspace(p: {
     setOutcome(null)
     setRunStatus('running')
     setRanFileId(docRef.current.fileId)
+    setChosenView('output')
   }
 
   const keys = useRef({ run: runCode, save: autosaver.flush })
@@ -231,6 +243,7 @@ export function Workspace(p: {
   function open(id: string) {
     autosaver.flush()
     setOpenFileId(id)
+    setChosenView('code')
   }
 
   function create(parentId: string | null, type: NodeType, name: string) {
@@ -290,7 +303,7 @@ export function Workspace(p: {
         code={doc.code}
         revision={doc.revision}
         cursor={cursors.current[doc.fileId]}
-        goTo={goTo}
+        command={command}
         onChange={edit}
         onCursor={(cursor) => {
           cursors.current[doc.fileId] = cursor
@@ -308,8 +321,12 @@ export function Workspace(p: {
   ].join(' ')
 
   return (
-    <div className="workspace" style={{ gridTemplateColumns: columns }}>
-      {!layout.sidebarHidden && (
+    <div
+      className={narrow ? 'workspace narrow' : 'workspace'}
+      data-view={view}
+      style={narrow ? undefined : { gridTemplateColumns: columns }}
+    >
+      {showFiles && (
         <>
           <aside className="clay">
             <h1 className="brand">
@@ -352,11 +369,13 @@ export function Workspace(p: {
               </button>
             </footer>
           </aside>
-          <Splitter
-            label="Resize files"
-            value={layout.sidebar}
-            onMove={(pixels) => changeLayout((old) => ({ sidebar: old.sidebar + pixels }))}
-          />
+          {!narrow && (
+            <Splitter
+              label="Resize files"
+              value={layout.sidebar}
+              onMove={(pixels) => changeLayout((old) => ({ sidebar: old.sidebar + pixels }))}
+            />
+          )}
         </>
       )}
       <main className="clay">
@@ -381,19 +400,24 @@ export function Workspace(p: {
           onStop={client.stop}
         />
         <div className={code !== null ? 'editor-area screen' : 'editor-area'}>{body()}</div>
+        {narrow && code !== null && <SymbolBar onCommand={setCommand} />}
       </main>
-      <Splitter
-        label="Resize output"
-        value={layout.output}
-        onMove={(pixels) => changeLayout((old) => ({ output: old.output - pixels }))}
-      />
+      {!narrow && (
+        <Splitter
+          label="Resize output"
+          value={layout.output}
+          onMove={(pixels) => changeLayout((old) => ({ output: old.output - pixels }))}
+        />
+      )}
       <OutputPane
         lines={lines}
         status={runStatus}
         outcome={outcome}
         onClear={clearOutput}
+        onStop={narrow ? client.stop : undefined}
         onGoToLine={code !== null && ranFileId === openId ? goToLine : undefined}
       />
+      {narrow && <ViewTabs view={view} onView={setChosenView} />}
       {signOut === 'confirm' && (
         <ConfirmDialog
           title="Sign out without saving?"

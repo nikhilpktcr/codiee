@@ -8,6 +8,13 @@ const MONACO_LANGUAGE: Record<Language, string> = {
   py: 'python',
 }
 
+/** Something to do in the editor, from a button outside it. */
+export type EditorCommand =
+  | { kind: 'line'; line: number }
+  | { kind: 'insert'; text: string }
+  | { kind: 'indent' }
+  | { kind: 'undo' }
+
 /**
  * Give this a new `key` for each file. After mounting, `code` is used only when `revision`
  * changes, so a late render cannot undo typing.
@@ -17,8 +24,8 @@ export default function EditorPane(p: {
   code: string
   revision: number
   cursor: CursorState | undefined
-  /** Each new object moves the cursor. */
-  goTo: { line: number } | null
+  /** Each new object is carried out once. */
+  command: EditorCommand | null
   onChange(code: string): void
   onCursor(cursor: CursorState): void
 }) {
@@ -113,15 +120,28 @@ export default function EditorPane(p: {
   }, [p.revision])
 
   // Starts as the current request, so that opening another file does not repeat it.
-  const handled = useRef(p.goTo)
+  const handled = useRef(p.command)
   useEffect(() => {
     const editor = editorRef.current
-    if (!editor || !p.goTo || handled.current === p.goTo) return
-    handled.current = p.goTo
-    editor.setPosition({ lineNumber: p.goTo.line, column: 1 })
-    editor.revealLineInCenterIfOutsideViewport(p.goTo.line)
+    const { command } = p
+    if (!editor || !command || handled.current === command) return
+    handled.current = command
     editor.focus()
-  }, [p.goTo])
+    switch (command.kind) {
+      case 'line':
+        editor.setPosition({ lineNumber: command.line, column: 1 })
+        editor.revealLineInCenterIfOutsideViewport(command.line)
+        break
+      case 'insert':
+        editor.trigger('keyboard', 'type', { text: command.text })
+        break
+      case 'indent':
+        editor.trigger('button', 'tab', null)
+        break
+      case 'undo':
+        editor.trigger('button', 'undo', null)
+    }
+  }, [p.command])
 
   return <div className="editor" ref={container} />
 }

@@ -242,3 +242,72 @@ for (const [name, code] of [
     await page.waitForTimeout(1500)
     await expect(page.locator('.suggest-widget .monaco-list-row')).toHaveCount(0)
   })
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true })
+  const tab = (page: Page, name: string) =>
+    page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name })
+  const fits = (page: Page) =>
+    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+
+  test('writes, runs and returns to code', async ({ page }) => {
+    await expect(page.getByRole('button', { name: 'New folder' })).toBeVisible()
+    await page.screenshot({ path: 'test-results/phone-files.png' })
+    expect(await fits(page)).toBe(true)
+    await newFile(page, 'a.js')
+    await write(page, 'console.log(40 + 2)')
+    await expect(output(page)).toBeHidden()
+    await page.screenshot({ path: 'test-results/phone-code.png' })
+    expect(await fits(page)).toBe(true)
+    await page.getByRole('button', { name: 'Run' }).tap()
+    await expect(output(page)).toContainText('42')
+    await page.screenshot({ path: 'test-results/phone-output.png' })
+    expect(await fits(page)).toBe(true)
+    await tab(page, 'Code').tap()
+    await expect(page.locator('.view-lines')).toContainText('console.log')
+  })
+
+  test('types symbols without leaving the keyboard', async ({ page }) => {
+    await newFile(page, 'a.py')
+    await page.keyboard.type('x')
+    await page.getByRole('button', { name: 'Insert [', exact: true }).tap()
+    await page.keyboard.type('1')
+    await expect(page.locator('.view-lines')).toHaveText('x[1]')
+    await page.getByRole('button', { name: 'Undo' }).tap()
+    await expect(page.locator('.view-lines')).not.toHaveText('x[1]')
+  })
+
+  test('stops a running program from the output', async ({ page }) => {
+    await newFile(page, 'a.js')
+    await write(page, 'while (true) {}')
+    await page.getByRole('button', { name: 'Run' }).tap()
+    await output(page).getByRole('button', { name: 'Stop' }).tap()
+    await expect(output(page).getByText('Stopped', { exact: true })).toBeVisible()
+  })
+
+  test('going to an error line shows the code', async ({ page }) => {
+    await newFile(page, 'a.js')
+    await write(page, 'let a = 1\nnull.x')
+    await page.getByRole('button', { name: 'Run' }).tap()
+    await page.getByRole('button', { name: 'Go to line 2' }).tap()
+    await expect(page.locator('.view-lines')).toBeVisible()
+  })
+
+  test('file actions are visible without a mouse', async ({ page }) => {
+    await newFile(page, 'a.js')
+    await tab(page, 'Files').tap()
+    await expect(page.getByRole('button', { name: 'Actions for a.js' })).toHaveCSS('opacity', '1')
+  })
+})
+
+test('fits screens of every size', async ({ page }) => {
+  await newFile(page, 'a.js')
+  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], [901, 700], [1024, 768], [1440, 900], [2560, 1440]]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(200)
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      `${width} wide`,
+    ).toBeLessThanOrEqual(0)
+  }
+})

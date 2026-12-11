@@ -43,6 +43,7 @@ export function validateName(
   selfId?: string,
 ): string | null {
   if (!name.trim()) return 'Enter a name.'
+  if (name.trim().length > 100) return 'Use a shorter name.' // firestore.rules has the same limit.
   if (type === 'file' && !languageOf(name)) return 'Use a .js, .ts or .py file name.'
   if (isTaken(nodes, parentId, name, selfId)) return 'That name is already used here.'
   return null

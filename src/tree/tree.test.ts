@@ -73,3 +73,8 @@ test('untitled names do not clash', () => {
   expect(untitledName(taken, 'py')).toBe('untitled-3.py')
   expect(untitledName(taken, 'js')).toBe('untitled.js')
 })
+
+test('names have a limit', () => {
+  expect(validateName([], null, 'x'.repeat(101), 'folder')).toBe('Use a shorter name.')
+  expect(validateName([], null, 'x'.repeat(100), 'folder')).toBeNull()
+})

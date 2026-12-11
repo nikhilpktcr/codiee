@@ -330,3 +330,46 @@ test('hides and shows the files', async () => {
   await click('Show files')
   expect(screen.getByRole('navigation', { name: 'Files' })).toBeTruthy()
 })
+
+describe('on a small screen', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+  })
+  afterEach(() => vi.unstubAllGlobals())
+  const current = () => screen.getByRole('button', { current: 'page' }).textContent
+
+  test('starts with the files, and opens code when a file is chosen', async () => {
+    setup()
+    await tick(0)
+    expect(current()).toBe('Files')
+    await click('a.py')
+    expect(current()).toBe('Code')
+  })
+
+  test('starts with the code when resuming', async () => {
+    setup({ openFileId: 'a', expandedFolderIds: [], cursors: {} })
+    await tick(0)
+    expect(current()).toBe('Code')
+  })
+
+  test('shows output when code runs', async () => {
+    const { deliver } = setup()
+    await tick(0)
+    await click('a.py')
+    await deliver('a', loaded('A'))
+    await click('Run')
+    expect(current()).toBe('Output')
+  })
+
+  test('shows files even if they were hidden on a large screen', async () => {
+    localStorage.setItem('codiee.layout', JSON.stringify({ sidebarHidden: true }))
+    setup()
+    await tick(0)
+    expect(screen.getByRole('navigation', { name: 'Files' })).toBeTruthy()
+    localStorage.clear()
+  })
+})

@@ -25,6 +25,8 @@ export const OutputPane = memo(function OutputPane(p: {
   status: RunStatus
   outcome: RunOutcome | null
   onClear(): void
+  /** Given only where the toolbar's Stop button cannot be seen. */
+  onStop?(): void
   /** Given only while the file that ran is open. */
   onGoToLine?(line: number): void
 }) {
@@ -40,9 +42,15 @@ export const OutputPane = memo(function OutputPane(p: {
     <section className="clay output" aria-label="Output">
       <header>
         <h2>Output</h2>
-        <button className="clay-button small" onClick={p.onClear}>
-          Clear
-        </button>
+        {p.onStop && p.status !== 'idle' ? (
+          <button className="clay-button small danger" onClick={p.onStop}>
+            Stop
+          </button>
+        ) : (
+          <button className="clay-button small" onClick={p.onClear}>
+            Clear
+          </button>
+        )}
       </header>
       {/* Focusable, so Ctrl+A here does not select the code. */}
       <div className="output-body" tabIndex={0}>

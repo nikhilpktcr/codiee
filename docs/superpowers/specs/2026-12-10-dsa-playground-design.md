@@ -1,6 +1,6 @@
 # DSA Playground: Design
 
-Status: approved 2026-12-10
+Status: approved 2026-12-10. Changed 2026-12-11 at the user's request: anyone can sign in, so `config/access` is no longer used, and small screens are supported.
 
 ## Intent
 
