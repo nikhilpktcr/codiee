@@ -14,8 +14,8 @@ Make the sign-in and editor screens look and feel designed. Saving, running and 
 ## Look
 
 - Claymorphism: puffy, rounded shapes with a soft outer shadow and inner light and shade. Pressed items sink in.
-- Periwinkle background, pale clay panels, ink text, and a dark indigo editor so that code stays readable.
-- Sky blue and amber are the two pointers. Amber is also Run.
+- Black background, dark clay panels, warm white text. (Changed from periwinkle at the user's request.)
+- Orange and peach are the two pointers. Orange is also Run.
 - Fredoka for headings and buttons, Nunito for text, JetBrains Mono for code. All are self-hosted.
 
 ## Sign-in

@@ -40,8 +40,10 @@ export function SignIn({ onSignIn }: { onSignIn(): Promise<void> }) {
     <Notice>
       <Wordmark />
       <p className="tagline">Practise algorithms. Pick up where you stopped.</p>
-      <button className="clay-button big" onClick={signIn}>
-        <GoogleIcon />
+      <button className="clay-button primary big" onClick={signIn}>
+        <span className="google">
+          <GoogleIcon />
+        </span>
         Sign in with Google
       </button>
       {error && (
