@@ -61,7 +61,29 @@ export default function EditorPane(p: {
     editor.onDidChangeCursorPosition(reportCursor)
     editor.onDidScrollChange(reportCursor)
 
+    // Clicking a button or empty space takes focus from the editor. These shortcuts still mean the code.
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+      const focused = document.activeElement
+      const inEditor = container.current!.contains(focused)
+      const elsewhere = !focused || focused === document.body || focused instanceof HTMLButtonElement
+      if (!inEditor && !elsewhere) return
+
+      if (e.key === '/') {
+        e.preventDefault()
+        e.stopPropagation()
+        editor.focus()
+        editor.trigger('keyboard', 'editor.action.commentLine', null)
+      } else if (e.key.toLowerCase() === 'a' && !e.shiftKey && !inEditor) {
+        e.preventDefault()
+        editor.focus()
+        editor.setSelection(model.getFullModelRange())
+      }
+    }
+    window.addEventListener('keydown', onKey, true)
+
     return () => {
+      window.removeEventListener('keydown', onKey, true)
       editorRef.current = null
       editor.dispose()
       model.dispose()

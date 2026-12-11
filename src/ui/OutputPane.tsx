@@ -38,7 +38,8 @@ export const OutputPane = memo(function OutputPane(p: {
         <h2>Output</h2>
         <button onClick={p.onClear}>Clear</button>
       </header>
-      <div className="output-body">
+      {/* Focusable, so Ctrl+A here does not select the code. */}
+      <div className="output-body" tabIndex={0}>
         {p.lines.map((line, i) => (
           <div key={i} className={line.stream}>
             {line.text || ' '}

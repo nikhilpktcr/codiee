@@ -123,3 +123,61 @@ test('looks right', async ({ page }) => {
   await expect(output(page)).toContainText('ZeroDivisionError', { timeout: 30_000 })
   await page.screenshot({ path: 'test-results/screen.png' })
 })
+
+for (const [name, comment] of [
+  ['a.js', '// abc'],
+  ['a.ts', '// abc'],
+  ['a.py', '# abc'],
+])
+  test(`Ctrl+/ comments a line in ${name}`, async ({ page }) => {
+    await newFile(page, name)
+    await page.keyboard.type('abc')
+    await page.keyboard.press('Control+/')
+    await expect(page.locator('.view-lines')).toHaveText(comment)
+    await page.keyboard.press('Control+/')
+    await expect(page.locator('.view-lines')).toHaveText('abc')
+  })
+
+for (const name of ['a.js', 'a.ts', 'a.py'])
+  test(`Ctrl+A then Ctrl+/ comments all of ${name}`, async ({ page }) => {
+    await newFile(page, name)
+    await write(page, 'abc\n\nif x:\n  def')
+    const mark = name.endsWith('py') ? '# ' : '// '
+    const code = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('code-')).map((k) => JSON.parse(localStorage[k]).replace(/\r/g, '')).join())
+    await page.keyboard.press('Control+A')
+    await page.keyboard.press('Control+/')
+    await expect.poll(code).toBe(`${mark}abc\n\n${mark}if x:\n${mark}  def`)
+    await page.keyboard.press('Control+A')
+    await page.keyboard.press('Control+/')
+    await expect.poll(code).toBe('abc\n\nif x:\n  def')
+  })
+
+for (const [when, act] of [
+  ['clicking Run', (page: Page) => page.getByRole('button', { name: 'Run' }).click()],
+  ['clicking the file', (page: Page) => page.getByRole('button', { name: 'a.js', exact: true }).click()],
+  ['clicking empty space', (page: Page) => page.locator('.file-name').click()],
+] as const)
+  test(`Ctrl+A then Ctrl+/ works after ${when}`, async ({ page }) => {
+    await newFile(page, 'a.js')
+    await write(page, 'let a = 1')
+    await act(page)
+    await page.keyboard.press('Control+A')
+    await page.keyboard.press('Control+/')
+    await expect(page.locator('.view-lines')).toHaveText('// let a = 1')
+  })
+
+test('the number pad slash comments too', async ({ page }) => {
+  await newFile(page, 'a.js')
+  await write(page, 'let a = 1')
+  await page.keyboard.press('Control+NumpadDivide')
+  await expect(page.locator('.view-lines')).toHaveText('// let a = 1')
+})
+
+test('Ctrl+A still selects the name being typed', async ({ page }) => {
+  await newFile(page, 'a.js')
+  await page.getByRole('button', { name: 'New file' }).click()
+  await page.keyboard.type('wrong.js')
+  await page.keyboard.press('Control+A')
+  await page.keyboard.type('b.js')
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('b.js')
+})
