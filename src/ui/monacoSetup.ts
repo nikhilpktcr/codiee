@@ -40,6 +40,14 @@ for (const defaults of [typescriptDefaults, javascriptDefaults]) {
   defaults.addExtraLib(globals, 'file:///globals.d.ts')
 }
 
+// The editor loads these late, and until then Ctrl+/ does nothing.
+for (const [language, lineComment] of [
+  ['javascript', '//'],
+  ['typescript', '//'],
+  ['python', '#'],
+])
+  monaco.languages.setLanguageConfiguration(language, { comments: { lineComment } })
+
 monaco.editor.defineTheme('codiee', {
   base: 'vs-dark',
   inherit: true,
