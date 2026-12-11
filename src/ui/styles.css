@@ -300,6 +300,9 @@ button:disabled {
   font-size: 18px;
   color: var(--ink-soft);
 }
+.login-words .policy-links {
+  font-size: 14px;
+}
 .login-words .error-text {
   color: var(--danger);
 }
@@ -977,6 +980,14 @@ button:disabled {
   }
 }
 @media (max-width: 480px) {
+  .roomy {
+    display: none;
+  }
+  .login .clay-button.big {
+    min-height: 48px;
+    padding: 6px 22px 6px 10px;
+    font-size: 16px;
+  }
   .start-choice {
     flex-direction: row;
     justify-content: flex-start;

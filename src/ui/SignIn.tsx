@@ -28,11 +28,18 @@ export function SignIn({ onSignIn }: { onSignIn(): Promise<void> }) {
         <Logo />
         <h1>Practise coding without hints.</h1>
         <p>Solve it yourself, run it, and pick up where you stopped.</p>
-        <button className="clay-button primary big" disabled={busy} onClick={signIn}>
+        <button
+          className="clay-button primary big"
+          aria-label={busy ? 'Signing in...' : 'Sign in with Google'}
+          disabled={busy}
+          onClick={signIn}
+        >
           <span className="google">
             <GoogleIcon />
           </span>
-          {busy ? 'Signing in...' : 'Sign in with Google'}
+          <span>
+            {busy ? 'Signing in...' : <>Sign in<span className="roomy"> with Google</span></>}
+          </span>
         </button>
         {error && (
           <p className="error-text" role="alert">
