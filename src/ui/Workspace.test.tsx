@@ -307,3 +307,26 @@ test('reports a change that could not be saved', async () => {
   await tick(0)
   expect(screen.getByRole('alert').textContent).toContain('Could not save that change.')
 })
+
+test('starts a file from the start screen', async () => {
+  const { storage } = setup()
+  await tick(0)
+  await click('New Python file')
+  expect(storage.create).toHaveBeenCalledWith('file', null, 'untitled.py')
+})
+
+test('shows where the file is', async () => {
+  const { deliver } = setup({ openFileId: 'c', expandedFolderIds: [], cursors: {} })
+  await tick(0)
+  await deliver('c', loaded('C'))
+  expect(screen.getByRole('main').textContent).toContain('dir / c.js')
+})
+
+test('hides and shows the files', async () => {
+  setup()
+  await tick(0)
+  await click('Hide files')
+  expect(screen.queryByRole('navigation', { name: 'Files' })).toBeNull()
+  await click('Show files')
+  expect(screen.getByRole('navigation', { name: 'Files' })).toBeTruthy()
+})

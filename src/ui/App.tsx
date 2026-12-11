@@ -16,13 +16,14 @@ export function App() {
 
   if (!firebaseReady) return <Notice>Firebase is not configured. See README.</Notice>
   if (loading) return <Notice>Loading...</Notice>
-  if (!storage || !uid) return <SignIn onSignIn={signIn} />
+  if (!storage || !user || !uid) return <SignIn onSignIn={signIn} />
   if (deniedUid === uid) return <NoAccess uid={uid} onSignOut={signOut} />
   return (
     <Suspense fallback={<Notice>Loading...</Notice>}>
       <Workspace
         key={uid}
         storage={storage}
+        user={{ name: user.displayName ?? user.email ?? 'You', photo: user.photoURL }}
         onDenied={() => setDeniedUid(uid)}
         onSignOut={signOut}
       />

@@ -27,13 +27,19 @@ export function MoveDialog(p: {
       {valid.length === 0 && <p>There is nowhere to move this.</p>}
       <div className="places">
         {valid.map((place) => (
-          <button key={place.id ?? ''} onClick={() => p.onMove(place.id)}>
+          <button
+            className="clay-button"
+            key={place.id ?? ''}
+            onClick={() => p.onMove(place.id)}
+          >
             {place.label}
           </button>
         ))}
       </div>
       <div className="dialog-actions">
-        <button onClick={p.onClose}>Cancel</button>
+        <button className="clay-button" onClick={p.onClose}>
+          Cancel
+        </button>
       </div>
     </Dialog>
   )

@@ -25,18 +25,24 @@ export const OutputPane = memo(function OutputPane(p: {
   status: RunStatus
   outcome: RunOutcome | null
   onClear(): void
+  /** Given only while the file that ran is open. */
+  onGoToLine?(line: number): void
 }) {
   const end = useRef<HTMLDivElement>(null)
+  const errorLine = p.outcome?.kind === 'error' ? p.outcome.error.line : undefined
+
   useEffect(() => {
     // No implicit return: newer browsers return a promise here, which React rejects.
     end.current?.scrollIntoView?.({ block: 'nearest' })
   }, [p.lines, p.outcome])
 
   return (
-    <section className="output" aria-label="Output">
+    <section className="clay output" aria-label="Output">
       <header>
         <h2>Output</h2>
-        <button onClick={p.onClear}>Clear</button>
+        <button className="clay-button small" onClick={p.onClear}>
+          Clear
+        </button>
       </header>
       {/* Focusable, so Ctrl+A here does not select the code. */}
       <div className="output-body" tabIndex={0}>
@@ -48,6 +54,14 @@ export const OutputPane = memo(function OutputPane(p: {
         {p.status === 'loading-python' && <p className="outcome">Loading Python...</p>}
         {p.status === 'running' && <p className="outcome">Running...</p>}
         {p.outcome && <p className={`outcome ${p.outcome.kind}`}>{describe(p.outcome)}</p>}
+        {errorLine !== undefined && p.onGoToLine && (
+          <button className="clay-button small" onClick={() => p.onGoToLine?.(errorLine)}>
+            Go to line {errorLine}
+          </button>
+        )}
+        {!p.lines.length && !p.outcome && p.status === 'idle' && (
+          <p className="outcome">Run your code to see its output here.</p>
+        )}
         <div ref={end} />
       </div>
     </section>

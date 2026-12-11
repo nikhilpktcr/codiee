@@ -181,3 +181,46 @@ test('Ctrl+A still selects the name being typed', async ({ page }) => {
   await page.keyboard.type('b.js')
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('b.js')
 })
+
+test('goes to the line of an error', async ({ page }) => {
+  await newFile(page, 'a.js')
+  await write(page, 'let a = 1\nnull.x\nlet b = 2')
+  await page.keyboard.press('Control+Enter')
+  await page.getByRole('button', { name: 'Go to line 2' }).click()
+  await page.keyboard.press('Home')
+  await page.keyboard.type('// ')
+  await expect(page.locator('.view-lines')).toContainText('// null.x')
+})
+
+test('remembers panel sizes and a hidden sidebar', async ({ page }) => {
+  const width = async () => (await output(page).boundingBox())!.width
+  const before = await width()
+  const bar = (await page.getByRole('separator', { name: 'Resize output' }).boundingBox())!
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + 100)
+  await page.mouse.down()
+  await page.mouse.move(bar.x - 100, bar.y + 100, { steps: 4 })
+  await page.mouse.up()
+  expect(await width()).toBeGreaterThan(before + 80)
+  const after = await width()
+  await page.getByRole('button', { name: 'Hide files' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Show files' })).toBeVisible()
+  expect(Math.abs((await width()) - after)).toBeLessThan(3)
+})
+
+test('looks right with no file open, and signed out', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'New Python file' })).toBeVisible()
+  await page.screenshot({ path: 'test-results/start.png' })
+  await page.route('**/src/auth/useAuth.ts*', (r) =>
+    r.fulfill({
+      contentType: 'text/javascript',
+      body: 'export const useAuth = () => ({ user: null, loading: false, signIn() {}, signOut() {} })',
+    }),
+  )
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible()
+  await page.waitForTimeout(4000)
+  await page.screenshot({ path: 'test-results/signin.png' })
+  await page.setViewportSize({ width: 360, height: 700 })
+  await page.screenshot({ path: 'test-results/signin-phone.png' })
+})

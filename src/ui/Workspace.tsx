@@ -4,14 +4,17 @@ import type { OutputLine } from '../runners/protocol'
 import type { RunOutcome } from '../runners/runClient'
 import { useRunner } from '../runners/RunnerFrame'
 import type { Storage } from '../storage/storage'
-import { languageOf } from '../tree/tree'
-import type { CursorState, TreeNode } from '../types'
+import { folderPath, languageOf, untitledName } from '../tree/tree'
+import type { CursorState, NodeType, TreeNode } from '../types'
 import { ConfirmDialog } from './ConfirmDialog'
 import EditorPane from './EditorPane'
 import { OutputPane, type RunStatus } from './OutputPane'
 import { shouldApplyRemote } from './shouldApplyRemote'
 import { Sidebar } from './Sidebar'
+import { Splitter } from './Splitter'
+import { StartScreen } from './StartScreen'
 import { Toolbar } from './Toolbar'
+import { useLayout } from './useLayout'
 
 /** The file being edited. `revision` rises when the code changes from outside the editor. */
 type OpenDoc =
@@ -20,7 +23,12 @@ type OpenDoc =
 
 const errorCode = (e: unknown) => (e as { code?: string } | null)?.code ?? ''
 
-export function Workspace(p: { storage: Storage; onDenied(): void; onSignOut(): Promise<void> }) {
+export function Workspace(p: {
+  storage: Storage
+  user?: { name: string; photo: string | null }
+  onDenied(): void
+  onSignOut(): Promise<void>
+}) {
   const { storage } = p
   const onDenied = useRef(p.onDenied)
   onDenied.current = p.onDenied
@@ -171,6 +179,10 @@ export function Workspace(p: { storage: Storage; onDenied(): void; onSignOut(): 
   const [lines, setLines] = useState<OutputLine[]>([])
   const [runStatus, setRunStatus] = useState<RunStatus>('idle')
   const [outcome, setOutcome] = useState<RunOutcome | null>(null)
+  const [ranFileId, setRanFileId] = useState<string | null>(null)
+  const [goTo, setGoTo] = useState<{ line: number } | null>(null)
+  const goToLine = useCallback((line: number) => setGoTo({ line }), [])
+  const { layout, change: changeLayout } = useLayout()
   const code = doc?.state === 'loaded' && doc.fileId === openId ? doc.code : null
 
   function runCode() {
@@ -187,6 +199,7 @@ export function Workspace(p: { storage: Storage; onDenied(): void; onSignOut(): 
     setLines([])
     setOutcome(null)
     setRunStatus('running')
+    setRanFileId(docRef.current.fileId)
   }
 
   const keys = useRef({ run: runCode, save: autosaver.flush })
@@ -217,6 +230,12 @@ export function Workspace(p: { storage: Storage; onDenied(): void; onSignOut(): 
   function open(id: string) {
     autosaver.flush()
     setOpenFileId(id)
+  }
+
+  function create(parentId: string | null, type: NodeType, name: string) {
+    const { id, saved } = storage.create(type, parentId, name)
+    write(saved)
+    if (type === 'file') open(id)
   }
 
   function remove(ids: string[]) {
@@ -252,7 +271,8 @@ export function Workspace(p: { storage: Storage; onDenied(): void; onSignOut(): 
 
   function body() {
     if (!nodes || resume === 'loading') return <p className="hint">Loading...</p>
-    if (!openNode || !language) return <p className="hint">Choose or create a file.</p>
+    if (!openNode || !language)
+      return <StartScreen onCreate={(l) => create(null, 'file', untitledName(nodes, l))} />
     if (!doc || doc.fileId !== openId) return <p className="hint">Loading...</p>
     if (doc.state !== 'loaded')
       return (
@@ -269,6 +289,7 @@ export function Workspace(p: { storage: Storage; onDenied(): void; onSignOut(): 
         code={doc.code}
         revision={doc.revision}
         cursor={cursors.current[doc.fileId]}
+        goTo={goTo}
         onChange={edit}
         onCursor={(cursor) => {
           cursors.current[doc.fileId] = cursor
@@ -278,62 +299,97 @@ export function Workspace(p: { storage: Storage; onDenied(): void; onSignOut(): 
     )
   }
 
+  const columns = [
+    ...(layout.sidebarHidden ? [] : [`${layout.sidebar}px`, '16px']),
+    'minmax(320px, 1fr)',
+    '16px',
+    `minmax(240px, ${layout.output}px)`,
+  ].join(' ')
+
   return (
-    <div className="workspace">
-      <aside>
-        <header className="brand">
-          <h1>codiee</h1>
-          <button
-            disabled={signOut === 'saving'}
-            onClick={startSignOut}
-          >
-            Sign out
-          </button>
-        </header>
-        <Sidebar
-          nodes={nodes ?? []}
-          openFileId={openId}
-          expanded={expanded}
-          onToggle={(id) =>
-            setExpanded((old) => {
-              const next = new Set(old)
-              if (!next.delete(id)) next.add(id)
-              return next
-            })
-          }
-          onOpen={open}
-          onCreate={(parentId, type, name) => {
-            const { id, saved } = storage.create(type, parentId, name)
-            write(saved)
-            if (type === 'file') open(id)
-          }}
-          onRename={(id, name) => write(storage.rename(id, name))}
-          onMove={(id, parentId) => write(storage.move(id, parentId))}
-          onDelete={remove}
-        />
-      </aside>
-      <main>
+    <div className="workspace" style={{ gridTemplateColumns: columns }}>
+      {!layout.sidebarHidden && (
+        <>
+          <aside className="clay">
+            <h1 className="brand">codiee</h1>
+            <Sidebar
+              nodes={nodes ?? []}
+              openFileId={openId}
+              expanded={expanded}
+              onToggle={(id) =>
+                setExpanded((old) => {
+                  const next = new Set(old)
+                  if (!next.delete(id)) next.add(id)
+                  return next
+                })
+              }
+              onOpen={open}
+              onCreate={create}
+              onRename={(id, name) => write(storage.rename(id, name))}
+              onMove={(id, parentId) => write(storage.move(id, parentId))}
+              onDelete={remove}
+            />
+            <footer className="account">
+              {p.user?.photo ? (
+                <img src={p.user.photo} alt="" referrerPolicy="no-referrer" />
+              ) : (
+                <span className="initial" aria-hidden>
+                  {p.user?.name.charAt(0).toUpperCase()}
+                </span>
+              )}
+              <span className="label" title={p.user?.name}>
+                {p.user?.name}
+              </span>
+              <button
+                className="clay-button small"
+                disabled={signOut === 'saving'}
+                onClick={startSignOut}
+              >
+                Sign out
+              </button>
+            </footer>
+          </aside>
+          <Splitter
+            label="Resize files"
+            value={layout.sidebar}
+            onMove={(pixels) => changeLayout((old) => ({ sidebar: old.sidebar + pixels }))}
+          />
+        </>
+      )}
+      <main className="clay">
         {problem && (
           <div className="problem" role="alert">
-            {problem} <button onClick={() => setProblem('')}>Dismiss</button>
+            {problem}
+            <button className="clay-button small" onClick={() => setProblem('')}>
+              Dismiss
+            </button>
           </div>
         )}
         <Toolbar
+          path={openNode && nodes ? folderPath(nodes, openNode.id) : []}
           fileName={openNode?.name ?? ''}
           saveStatus={saveStatus}
           online={online}
           runStatus={runStatus}
           canRun={code !== null}
+          filesHidden={layout.sidebarHidden}
+          onToggleFiles={() => changeLayout((old) => ({ sidebarHidden: !old.sidebarHidden }))}
           onRun={runCode}
           onStop={client.stop}
         />
-        <div className="editor-area">{body()}</div>
+        <div className={code !== null ? 'editor-area screen' : 'editor-area'}>{body()}</div>
       </main>
+      <Splitter
+        label="Resize output"
+        value={layout.output}
+        onMove={(pixels) => changeLayout((old) => ({ output: old.output - pixels }))}
+      />
       <OutputPane
         lines={lines}
         status={runStatus}
         outcome={outcome}
         onClear={clearOutput}
+        onGoToLine={code !== null && ranFileId === openId ? goToLine : undefined}
       />
       {signOut === 'confirm' && (
         <ConfirmDialog

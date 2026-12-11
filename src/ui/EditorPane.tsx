@@ -17,6 +17,8 @@ export default function EditorPane(p: {
   code: string
   revision: number
   cursor: CursorState | undefined
+  /** Each new object moves the cursor. */
+  goTo: { line: number } | null
   onChange(code: string): void
   onCursor(cursor: CursorState): void
 }) {
@@ -32,7 +34,10 @@ export default function EditorPane(p: {
     const model = monaco.editor.createModel(code, MONACO_LANGUAGE[language], uri)
     const editor = monaco.editor.create(container.current!, {
       model,
-      theme: 'vs-dark',
+      theme: 'codiee',
+      fontFamily: '"JetBrains Mono Variable", Consolas, monospace',
+      padding: { top: 14, bottom: 14 },
+      overviewRulerBorder: false,
       automaticLayout: true,
       fontSize: 14,
       minimap: { enabled: false },
@@ -99,6 +104,17 @@ export default function EditorPane(p: {
     model.setValue(code)
     editor.restoreViewState(view)
   }, [p.revision])
+
+  // Starts as the current request, so that opening another file does not repeat it.
+  const handled = useRef(p.goTo)
+  useEffect(() => {
+    const editor = editorRef.current
+    if (!editor || !p.goTo || handled.current === p.goTo) return
+    handled.current = p.goTo
+    editor.setPosition({ lineNumber: p.goTo.line, column: 1 })
+    editor.revealLineInCenterIfOutsideViewport(p.goTo.line)
+    editor.focus()
+  }, [p.goTo])
 
   return <div className="editor" ref={container} />
 }

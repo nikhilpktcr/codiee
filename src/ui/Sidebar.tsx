@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { buildTree, descendantIds, validateName } from '../tree/tree'
+import { buildTree, descendantIds, languageOf, validateName } from '../tree/tree'
 import type { NodeType, TreeItem, TreeNode } from '../types'
 import { ConfirmDialog } from './ConfirmDialog'
+import { ChevronIcon, FileIcon, FolderIcon } from './icons'
 import { MoveDialog } from './MoveDialog'
 
 type Naming =
@@ -98,10 +99,16 @@ export function Sidebar(p: {
                 else p.onOpen(item.id)
               }}
             >
-              <span aria-hidden className="icon">
-                {isFolder ? (open ? '▾' : '▸') : ''}
-              </span>
-              {item.name}
+              {isFolder ? (
+                <span aria-hidden className={open ? 'chevron open' : 'chevron'}>
+                  <ChevronIcon />
+                </span>
+              ) : (
+                <span aria-hidden className={`badge ${languageOf(item.name)}`}>
+                  {languageOf(item.name)?.toUpperCase()}
+                </span>
+              )}
+              <span className="label">{item.name}</span>
             </button>
             <button
               className="row-menu"
@@ -136,8 +143,14 @@ export function Sidebar(p: {
   return (
     <nav className="sidebar" aria-label="Files">
       <div className="sidebar-actions">
-        <button onClick={() => startCreate('file')}>New file</button>
-        <button onClick={() => startCreate('folder')}>New folder</button>
+        <button className="clay-button" onClick={() => startCreate('file')}>
+          <FileIcon />
+          New file
+        </button>
+        <button className="clay-button" onClick={() => startCreate('folder')}>
+          <FolderIcon />
+          New folder
+        </button>
       </div>
       <div
         className="tree"

@@ -67,3 +67,24 @@ export function descendantIds(nodes: TreeNode[], id: string): string[] {
   }
   return ids
 }
+
+/** Names of the folders around a node, outermost first. */
+export function folderPath(nodes: TreeNode[], id: string): string[] {
+  const path: string[] = []
+  const seen = new Set([id])
+  let parentId = nodes.find((n) => n.id === id)?.parentId
+  while (parentId && !seen.has(parentId)) {
+    seen.add(parentId)
+    const parent = nodes.find((n) => n.id === parentId)
+    if (parent) path.unshift(parent.name)
+    parentId = parent?.parentId
+  }
+  return path
+}
+
+/** An unused name for a new file at the top level. */
+export function untitledName(nodes: TreeNode[], language: Language): string {
+  let name = `untitled.${language}`
+  for (let i = 2; isTaken(nodes, null, name); i++) name = `untitled-${i}.${language}`
+  return name
+}

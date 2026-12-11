@@ -38,4 +38,32 @@ for (const defaults of [typescriptDefaults, javascriptDefaults]) {
   defaults.addExtraLib(globals, 'file:///globals.d.ts')
 }
 
+monaco.editor.defineTheme('codiee', {
+  base: 'vs-dark',
+  inherit: true,
+  rules: [
+    { token: 'comment', foreground: '8C94C9', fontStyle: 'italic' },
+    { token: 'keyword', foreground: 'B8A4FF' },
+    { token: 'string', foreground: 'FFCF70' },
+    { token: 'number', foreground: 'FF9E8A' },
+    { token: 'type', foreground: '7FD1FF' },
+  ],
+  colors: {
+    'editor.background': '#252A4F',
+    'editor.foreground': '#E9ECFF',
+    'editorLineNumber.foreground': '#6F78B5',
+    'editorLineNumber.activeForeground': '#C9D0FF',
+    'editor.lineHighlightBackground': '#2E345F',
+    'editor.lineHighlightBorder': '#00000000',
+    'editor.selectionBackground': '#4A55A0',
+    'editorCursor.foreground': '#FFC24B',
+    'editorIndentGuide.background1': '#383F70',
+    'editorWidget.background': '#2E345F',
+    'editorOverviewRuler.border': '#00000000',
+  },
+})
+
+// The editor measures letters when it opens, which may be before the font arrives.
+document.fonts?.load('14px "JetBrains Mono Variable"').then(() => monaco.editor.remeasureFonts())
+
 export { monaco }

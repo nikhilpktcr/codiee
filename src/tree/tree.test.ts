@@ -1,5 +1,5 @@
 import type { NodeType, TreeNode } from '../types'
-import { buildTree, canMove, descendantIds, languageOf, validateName } from './tree'
+import { buildTree, canMove, descendantIds, folderPath, languageOf, untitledName, validateName } from './tree'
 
 const n = (id: string, type: NodeType, name: string, parentId: string | null = null): TreeNode => ({
   id,
@@ -55,4 +55,21 @@ test('moves are validated', () => {
 
 test('descendants include the node itself', () => {
   expect(descendantIds(nodes, 'A').sort()).toEqual(['A', 'T', 'f'])
+})
+
+test('folder path', () => {
+  expect(folderPath(nodes, 'f')).toEqual(['arrays', 'two'])
+  expect(folderPath(nodes, 'b')).toEqual([])
+})
+
+test('folder path ends when folders contain each other', () => {
+  const loop = [n('x', 'folder', 'x', 'y'), n('y', 'folder', 'y', 'x')]
+  expect(folderPath(loop, 'x')).toEqual(['y'])
+})
+
+test('untitled names do not clash', () => {
+  expect(untitledName([], 'py')).toBe('untitled.py')
+  const taken = [n('1', 'file', 'untitled.py'), n('2', 'file', 'untitled-2.py')]
+  expect(untitledName(taken, 'py')).toBe('untitled-3.py')
+  expect(untitledName(taken, 'js')).toBe('untitled.js')
 })

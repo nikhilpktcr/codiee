@@ -11,7 +11,7 @@ export function Dialog(p: { title: string; onClose(): void; children: ReactNode 
   return (
     <div className="backdrop" onClick={onClose}>
       <div
-        className="dialog"
+        className="clay dialog"
         role="dialog"
         aria-modal="true"
         aria-label={p.title}

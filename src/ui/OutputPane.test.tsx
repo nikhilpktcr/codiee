@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { OutputPane } from './OutputPane'
 
@@ -33,4 +33,15 @@ test('error without a line', () => {
 test('loading Python', () => {
   show({ status: 'loading-python' })
   expect(screen.getByText('Loading Python...')).toBeTruthy()
+})
+
+test('goes to the line of an error', () => {
+  const onGoToLine = vi.fn()
+  show({ outcome: { kind: 'error', error: { message: 'boom', line: 3 } }, onGoToLine })
+  fireEvent.click(screen.getByRole('button', { name: 'Go to line 3' }))
+  expect(onGoToLine).toHaveBeenCalledWith(3)
+})
+test('does not offer a line when its file is not open', () => {
+  show({ outcome: { kind: 'error', error: { message: 'boom', line: 3 } } })
+  expect(screen.queryByRole('button', { name: 'Go to line 3' })).toBeNull()
 })
