@@ -25,7 +25,12 @@
 
   font: 600 14px/1.5 'Nunito Variable', system-ui, sans-serif;
   color: var(--ink);
-  background: var(--bg);
+  /* Here rather than on body, so that it fills the screen when the page is short. */
+  min-height: 100%;
+  background: radial-gradient(circle at 12% 0%, #261405, var(--bg) 50%) fixed var(--bg);
+}
+:root:has(.policy) {
+  background-image: radial-gradient(ellipse 80% 90% at 50% 0%, #261405, var(--bg));
 }
 * {
   box-sizing: border-box;
@@ -36,9 +41,6 @@ h2,
 p,
 ul {
   margin: 0;
-}
-body {
-  background: radial-gradient(circle at 12% 0%, #261405, var(--bg) 50%) fixed;
 }
 ul {
   list-style: none;
@@ -1045,9 +1047,12 @@ a {
   gap: 6px 20px;
   font-size: 14px;
 }
+.policy.contact {
+  max-width: 600px;
+  margin-top: clamp(24px, 8vh, 90px);
+}
 .contact .field {
   margin-top: 20px;
-  max-width: 520px;
 }
 .contact .field input,
 .contact .field textarea {
