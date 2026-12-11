@@ -224,3 +224,18 @@ test('looks right with no file open, and signed out', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 700 })
   await page.screenshot({ path: 'test-results/signin-phone.png' })
 })
+
+for (const [name, code] of [
+  ['a.js', 'const total = 1\nconsole.'],
+  ['a.ts', 'const total = 1\nconsole.'],
+  ['a.py', 'total = 1\ntot'],
+])
+  test(`never suggests code in ${name}`, async ({ page }) => {
+    await newFile(page, name)
+    await page.keyboard.type(code)
+    await page.waitForTimeout(3000)
+    await expect(page.locator('.suggest-widget .monaco-list-row')).toHaveCount(0)
+    await page.keyboard.press('Control+Space')
+    await page.waitForTimeout(1500)
+    await expect(page.locator('.suggest-widget .monaco-list-row')).toHaveCount(0)
+  })

@@ -35,6 +35,8 @@ for (const defaults of [typescriptDefaults, javascriptDefaults]) {
     allowNonTsExtensions: true,
     strict: true,
   })
+  // Only error underlines. Code is never suggested, not even on Ctrl+Space.
+  defaults.setModeConfiguration({ diagnostics: true })
   defaults.addExtraLib(globals, 'file:///globals.d.ts')
 }
 

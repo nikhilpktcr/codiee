@@ -45,6 +45,13 @@ export default function EditorPane(p: {
       tabSize: language === 'py' ? 4 : 2,
       detectIndentation: false,
       ariaLabel: 'Code',
+      // Practice, as on a whiteboard: never offer code. See also monacoSetup.
+      quickSuggestions: false,
+      suggestOnTriggerCharacters: false,
+      wordBasedSuggestions: 'off',
+      snippetSuggestions: 'none',
+      parameterHints: { enabled: false },
+      hover: { enabled: 'off' },
     })
     editorRef.current = editor
     if (cursor) {
