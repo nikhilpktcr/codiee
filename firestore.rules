@@ -28,6 +28,13 @@ service cloud.firestore {
           && data().code is string && data().code.size() <= 200000;
       }
 
+      match /profile/details {
+        allow read, delete: if mine();
+        allow create, update: if mine()
+          && data().keys().hasOnly(['phone', 'updatedAt'])
+          && data().phone is string && data().phone.matches('^[+][1-9][0-9]{6,14}$');
+      }
+
       match /state/workspace {
         allow read, delete: if mine();
         allow create, update: if mine()

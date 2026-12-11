@@ -47,15 +47,31 @@ function setup(saved: WorkspaceState | Error = empty) {
       saved instanceof Error ? Promise.reject(saved) : Promise.resolve(saved),
     ),
     saveWorkspace: vi.fn().mockResolvedValue(undefined),
+    loadPhone: vi.fn().mockResolvedValue(''),
+    savePhone: vi.fn().mockResolvedValue(undefined),
+    deleteEverything: vi.fn().mockResolvedValue(undefined),
     allSaved: vi.fn().mockResolvedValue(undefined),
   }
   const onSignOut = vi.fn().mockResolvedValue(undefined)
+  const account = {
+    name: 'Ada',
+    email: 'ada@example.com',
+    photo: null,
+    confirmIdentity: vi.fn().mockResolvedValue(undefined),
+    remove: vi.fn().mockResolvedValue(undefined),
+  }
   render(
-    <Workspace storage={storage as unknown as Storage} onDenied={vi.fn()} onSignOut={onSignOut} />,
+    <Workspace
+      storage={storage as unknown as Storage}
+      account={account}
+      onDenied={vi.fn()}
+      onSignOut={onSignOut}
+    />,
   )
   return {
     storage,
     onSignOut,
+    account,
     deliver: (id: string, c: ContentState) => act(async () => listeners[id](c)),
     emitNodes: (n: TreeNode[]) => act(async () => emitNodes(n)),
   }
@@ -371,5 +387,108 @@ describe('on a small screen', () => {
     await tick(0)
     expect(screen.getByRole('navigation', { name: 'Files' })).toBeTruthy()
     localStorage.clear()
+  })
+})
+
+describe('account', () => {
+  const phone = () => screen.getByLabelText('Phone number (optional)') as HTMLInputElement
+  const set = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } })
+  const openAccount = async (prepare?: (s: ReturnType<typeof setup>) => void) => {
+    const s = setup()
+    prepare?.(s)
+    await tick(0)
+    await click('Account')
+    await tick(0)
+    return s
+  }
+  const confirmDelete = async () => {
+    await click('Delete account')
+    set(screen.getByLabelText('Type delete to confirm'), 'delete')
+    await click('Delete everything')
+    await tick(0)
+  }
+
+  test('shows and changes the phone number', async () => {
+    const { storage } = await openAccount((s) => s.storage.loadPhone.mockResolvedValue('+919876543210'))
+    expect(phone().value).toBe('+919876543210')
+    set(phone(), '+1 415 555 0132')
+    await click('Save phone number')
+    expect(storage.savePhone).toHaveBeenCalledWith('+14155550132')
+    expect(screen.getByText('Phone number saved.')).toBeTruthy()
+  })
+
+  test('explains a wrong phone number', async () => {
+    const { storage } = await openAccount()
+    set(phone(), '98765')
+    await click('Save phone number')
+    expect(storage.savePhone).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toContain('country code')
+  })
+
+  test('removes the phone number when left empty', async () => {
+    const { storage } = await openAccount((s) => s.storage.loadPhone.mockResolvedValue('+919876543210'))
+    set(phone(), '')
+    await click('Save phone number')
+    expect(storage.savePhone).toHaveBeenCalledWith(null)
+    expect(screen.getByText('Phone number removed.')).toBeTruthy()
+  })
+
+  test('a phone number that could not be loaded cannot be overwritten', async () => {
+    await openAccount((s) => s.storage.loadPhone.mockRejectedValue(new Error('offline')))
+    expect(phone().disabled).toBe(true)
+    expect(screen.getByRole('alert').textContent).toContain('Could not load')
+  })
+
+  test('deleting needs the word typed', async () => {
+    const { account } = await openAccount()
+    await click('Delete account')
+    expect((screen.getByRole('button', { name: 'Delete everything' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(account.confirmIdentity).not.toHaveBeenCalled()
+  })
+
+  test('deletes files before the account', async () => {
+    const { account, storage } = await openAccount()
+    await confirmDelete()
+    const order = [account.confirmIdentity, storage.deleteEverything, account.remove].map(
+      (f) => f.mock.invocationCallOrder[0],
+    )
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(account.remove).toHaveBeenCalledTimes(1)
+  })
+
+  test('deletes nothing if the sign-in check fails', async () => {
+    const { account, storage } = await openAccount((s) =>
+      s.account.confirmIdentity.mockRejectedValue({ code: 'auth/user-mismatch' }),
+    )
+    await confirmDelete()
+    expect(storage.deleteEverything).not.toHaveBeenCalled()
+    expect(account.remove).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toContain('Nothing was deleted')
+  })
+
+  test('keeps the account if files could not be deleted', async () => {
+    const { account } = await openAccount((s) =>
+      s.storage.deleteEverything.mockRejectedValue({ code: 'unavailable' }),
+    )
+    await confirmDelete()
+    expect(account.remove).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toContain('may not have been deleted')
+  })
+
+  test('saves nothing after deleting', async () => {
+    const { deliver, storage } = setup()
+    await tick(0)
+    await click('a.py')
+    await deliver('a', loaded('A'))
+    type('A2')
+    await click('Account')
+    await tick(0)
+    storage.saveCode.mockClear()
+    storage.saveWorkspace.mockClear()
+    await confirmDelete()
+    await tick(5000)
+    window.dispatchEvent(new Event('pagehide'))
+    expect(storage.saveCode).not.toHaveBeenCalled()
+    expect(storage.saveWorkspace).not.toHaveBeenCalled()
   })
 })

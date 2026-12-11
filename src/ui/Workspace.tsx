@@ -6,6 +6,7 @@ import { useRunner } from '../runners/RunnerFrame'
 import type { Storage } from '../storage/storage'
 import { folderPath, languageOf, untitledName } from '../tree/tree'
 import type { CursorState, NodeType, TreeNode } from '../types'
+import { AccountDialog, type Account } from './AccountDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import EditorPane, { type EditorCommand } from './EditorPane'
 import { Logo } from './Logo'
@@ -29,7 +30,7 @@ const errorCode = (e: unknown) => (e as { code?: string } | null)?.code ?? ''
 
 export function Workspace(p: {
   storage: Storage
-  user?: { name: string; photo: string | null }
+  account: Account
   onDenied(): void
   onSignOut(): Promise<void>
 }) {
@@ -95,12 +96,14 @@ export function Workspace(p: {
     )
   }, [storage])
 
+  /** Set while deleting the account, so that nothing is saved again behind it. */
+  const deletingAccount = useRef(false)
   const stateTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const saveState = useRef(() => {})
   saveState.current = () => {
     clearTimeout(stateTimer.current)
     stateTimer.current = undefined
-    if (resume !== 'ready') return
+    if (resume !== 'ready' || deletingAccount.current) return
     const state = { openFileId, expandedFolderIds: [...expanded], cursors: cursors.current }
     storage.saveWorkspace(state).catch(() => {}) // Not worth interrupting the user.
   }
@@ -278,6 +281,32 @@ export function Workspace(p: {
     else setSignOut('confirm')
   }
 
+  const [accountOpen, setAccountOpen] = useState(false)
+  async function deleteAccount() {
+    try {
+      await p.account.confirmIdentity()
+    } catch (e) {
+      throw new Error(`Google could not confirm that it is you. Nothing was deleted. ${errorCode(e)}`)
+    }
+    deletingAccount.current = true
+    nodes?.forEach((n) => autosaver.discard(n.id))
+    try {
+      await storage.deleteEverything()
+    } catch (e) {
+      deletingAccount.current = false
+      throw new Error(
+        `Some of your files may not have been deleted, and your account was kept. Try again. ${errorCode(e)}`,
+      )
+    }
+    try {
+      await p.account.remove()
+    } catch (e) {
+      throw new Error(
+        `Your files were deleted, but your account was not. Try again. ${errorCode(e)}`,
+      )
+    }
+  }
+
   const clearOutput = useCallback(() => {
     setLines([])
     setOutcome(null)
@@ -350,16 +379,21 @@ export function Workspace(p: {
               onDelete={remove}
             />
             <footer className="account">
-              {p.user?.photo ? (
-                <img src={p.user.photo} alt="" referrerPolicy="no-referrer" />
-              ) : (
-                <span className="initial" aria-hidden>
-                  {p.user?.name.charAt(0).toUpperCase()}
-                </span>
-              )}
-              <span className="label" title={p.user?.name}>
-                {p.user?.name}
-              </span>
+              <button
+                className="account-button"
+                aria-label="Account"
+                title="Account"
+                onClick={() => setAccountOpen(true)}
+              >
+                {p.account.photo ? (
+                  <img src={p.account.photo} alt="" referrerPolicy="no-referrer" />
+                ) : (
+                  <span className="initial" aria-hidden>
+                    {p.account.name.charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <span className="label">{p.account.name}</span>
+              </button>
               <button
                 className="clay-button small"
                 disabled={signOut === 'saving'}
@@ -418,6 +452,14 @@ export function Workspace(p: {
         onGoToLine={code !== null && ranFileId === openId ? goToLine : undefined}
       />
       {narrow && <ViewTabs view={view} onView={setChosenView} />}
+      {accountOpen && (
+        <AccountDialog
+          account={p.account}
+          storage={storage}
+          onDelete={deleteAccount}
+          onClose={() => setAccountOpen(false)}
+        />
+      )}
       {signOut === 'confirm' && (
         <ConfirmDialog
           title="Sign out without saving?"

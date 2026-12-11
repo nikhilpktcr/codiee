@@ -1,7 +1,9 @@
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
+  getDocsFromServer,
   onSnapshot,
   serverTimestamp,
   setDoc,
@@ -36,6 +38,8 @@ export function createStorage(db: Firestore, uid: string) {
   const nodes = collection(db, 'users', uid, 'nodes')
   const node = (id: string) => doc(nodes, id)
   const content = (id: string) => doc(db, 'users', uid, 'contents', id)
+  const contents = collection(db, 'users', uid, 'contents')
+  const profile = doc(db, 'users', uid, 'profile', 'details')
   const workspace = doc(db, 'users', uid, 'state', 'workspace')
 
   function create(type: NodeType, parentId: string | null, name: string) {
@@ -113,6 +117,24 @@ export function createStorage(db: Firestore, uid: string) {
         openFileId: data?.openFileId ?? null,
         expandedFolderIds: data?.expandedFolderIds ?? [],
         cursors: data?.cursors ?? {},
+      }
+    },
+
+    async loadPhone(): Promise<string> {
+      return (await getDoc(profile)).data()?.phone ?? ''
+    },
+
+    savePhone: (phone: string | null) =>
+      phone ? setDoc(profile, { phone, updatedAt: serverTimestamp() }) : deleteDoc(profile),
+
+    /** Deletes all of this person's data. Needs a connection, so that none is missed. */
+    async deleteEverything() {
+      const found = await Promise.all([getDocsFromServer(nodes), getDocsFromServer(contents)])
+      const refs = [...found.flatMap((s) => s.docs.map((d) => d.ref)), workspace, profile]
+      for (let i = 0; i < refs.length; i += 500) {
+        const batch = writeBatch(db)
+        refs.slice(i, i + 500).forEach((ref) => batch.delete(ref))
+        await batch.commit()
       }
     },
 

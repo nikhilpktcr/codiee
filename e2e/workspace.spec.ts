@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 
 // The real app, with Firebase replaced by local storage.
 const FAKES: Record<string, string> = {
-  '**/src/firebase.ts*': `export const firebaseReady = true; export const auth = {}; export const db = {}`,
+  '**/src/firebase.ts*': `export const firebaseReady = true; export const auth = {}; export const db = {}; export const clearLocalData = async () => {}`,
   '**/src/auth/useAuth.ts*': `
-    export const useAuth = () => ({ user: { uid: 'u' }, loading: false, signIn() {}, async signOut() {} })`,
+    export const useAuth = () => ({ user: { uid: 'u' }, loading: false, signIn() {}, async signOut() {}, async confirmIdentity() {}, async remove() {} })`,
   '**/src/storage/storage.ts*': `
     const read = (k, d) => JSON.parse(localStorage.getItem(k) ?? JSON.stringify(d))
     const write = (k, v) => localStorage.setItem(k, JSON.stringify(v))
@@ -29,6 +29,9 @@ const FAKES: Record<string, string> = {
         async saveCode(id, code) { write('code-' + id, code) },
         async loadWorkspace() { return read('ws', { openFileId: null, expandedFolderIds: [], cursors: {} }) },
         async saveWorkspace(s) { write('ws', s) },
+        async loadPhone() { return read('phone', '') },
+        async savePhone(p) { write('phone', p ?? '') },
+        async deleteEverything() { localStorage.clear() },
       }
     }`,
 }
@@ -310,4 +313,25 @@ test('fits screens of every size', async ({ page }) => {
       `${width} wide`,
     ).toBeLessThanOrEqual(0)
   }
+})
+
+test('privacy policy can be read without signing in, on any screen', async ({ page }) => {
+  await page.goto('/privacy')
+  await expect(page.getByRole('heading', { name: 'Privacy policy' })).toBeVisible()
+  await page.screenshot({ path: 'test-results/privacy.png' })
+  await page.setViewportSize({ width: 360, height: 740 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+})
+
+test('keeps an optional phone number', async ({ page }) => {
+  await page.getByRole('button', { name: 'Account' }).click()
+  await page.getByLabel('Phone number (optional)').fill('+91 98765 43210')
+  await page.getByRole('button', { name: 'Save phone number' }).click()
+  await expect(page.getByText('Phone number saved.')).toBeVisible()
+  await page.screenshot({ path: 'test-results/account.png' })
+  await page.reload()
+  await page.getByRole('button', { name: 'Account' }).click()
+  await expect(page.getByLabel('Phone number (optional)')).toHaveValue('+919876543210')
+  await page.getByRole('button', { name: 'Delete account' }).click()
+  await page.screenshot({ path: 'test-results/account-delete.png' })
 })
