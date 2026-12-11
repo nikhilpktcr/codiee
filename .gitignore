@@ -6,3 +6,4 @@ public/pyodide
 test-results
 playwright-report
 .superpowers
+.vercel
